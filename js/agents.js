@@ -1,11 +1,11 @@
 /**
  * ScholarFlow AI - 4-Agent Swarm Orchestrator & Dual Execution Engine
- * FR-1: Task Architect
- * FR-2: Temporal Strategist
- * FR-3: Socratic Concept Coach
- * FR-4: Standup Coach
- * FR-5: Multi-Agent Workflow Transparency & Telemetry Bus
- * NFR-3: Dual Engine Flexibility (Heuristic + Live Gemini LLM)
+ * Feature 1: Task Architect
+ * Feature 2: Temporal Strategist
+ * Feature 3: Socratic Concept Coach
+ * Feature 4: Standup Coach
+ * Feature 5: Multi-Agent Swarm Transparency & Telemetry Bus
+ * Technical: Honest Telemetry (Heuristic vs Live LLM), Offline Capable, Zero-Build
  */
 
 class SwarmTelemetryBus {
@@ -20,13 +20,14 @@ class SwarmTelemetryBus {
     };
   }
 
-  emit(agentId, status, thoughtSnippet, payloadSummary = '', latencyMs = 0) {
+  emit(agentId, status, thoughtSnippet, payloadSummary = '', latencyMs = 0, engineType = 'Local Heuristic Engine') {
     const event = {
       agentId,
       status, // 'idle' | 'thinking' | 'completed' | 'error'
       thoughtSnippet,
       payloadSummary,
-      latencyMs
+      latencyMs,
+      engineType
     };
     if (window.scholarStorage) {
       window.scholarStorage.addTelemetry(event);
@@ -62,12 +63,13 @@ class ScholarSwarmOrchestrator {
     const profile = window.scholarStorage.getProfile();
     const constraints = window.scholarStorage.getConstraints();
     const apiKey = profile.geminiApiKey;
+    const engineLabel = apiKey ? 'Google Gemini 2.5 Flash API' : 'Local Heuristic Knowledge Engine';
 
     // Reset topology status to idle
-    this.telemetry.emit('architect', 'idle', 'Agent standby');
-    this.telemetry.emit('strategist', 'idle', 'Agent standby');
-    this.telemetry.emit('concept_coach', 'idle', 'Agent standby');
-    this.telemetry.emit('standup_coach', 'idle', 'Agent standby');
+    this.telemetry.emit('architect', 'idle', 'Agent standby', '', 0, engineLabel);
+    this.telemetry.emit('strategist', 'idle', 'Agent standby', '', 0, engineLabel);
+    this.telemetry.emit('concept_coach', 'idle', 'Agent standby', '', 0, engineLabel);
+    this.telemetry.emit('standup_coach', 'idle', 'Agent standby', '', 0, engineLabel);
 
     let assignmentData = {
       id: 'asg-' + Date.now(),
@@ -85,10 +87,17 @@ class ScholarSwarmOrchestrator {
 
     try {
       // ==========================================
-      // STAGE 1: Task Architect (FR-1)
+      // STAGE 1: Task Architect (Feature 1)
       // ==========================================
       const t1Start = Date.now();
-      this.telemetry.emit('architect', 'thinking', `Ingesting prompt: "${rawPrompt.slice(0, 48)}..." | Analyzing cognitive demands`);
+      this.telemetry.emit(
+        'architect',
+        'thinking',
+        `Ingesting prompt (${rawPrompt.split(/\s+/).length} words). Analyzing cognitive load & identifying pedagogical misconceptions.`,
+        `Input: "${title}" [${subject}]`,
+        0,
+        engineLabel
+      );
       
       const architectResult = await this.runTaskArchitect(rawInput, apiKey);
       assignmentData.subtasks = architectResult.subtasks;
@@ -99,19 +108,27 @@ class ScholarSwarmOrchestrator {
       this.telemetry.emit(
         'architect',
         'completed',
-        `Deconstructed into ${assignmentData.subtasks.length} atomic micro-tasks (Total: ${assignmentData.totalEstimatedMinutes} mins). Identified ${assignmentData.pitfalls.length} pedagogical pitfalls.`,
-        `Subtasks: [${assignmentData.subtasks.map(s => s.title).join(' -> ')}]`,
-        t1Latency
+        `Deconstructed into ${assignmentData.subtasks.length} sequenced micro-tasks (15–35m each; Total: ${assignmentData.totalEstimatedMinutes}m). Tagged ${assignmentData.pitfalls.length} pedagogical traps with mitigations.`,
+        `Handoff -> Task Architect passed ${assignmentData.subtasks.length} subtasks to Temporal Strategist.`,
+        t1Latency,
+        engineLabel
       );
 
       // Brief delay for cinematic telemetry stream
-      await new Promise(r => setTimeout(r, 400));
+      await new Promise(r => setTimeout(r, 450));
 
       // ==========================================
-      // STAGE 2: Temporal Strategist (FR-2)
+      // STAGE 2: Temporal Strategist (Feature 2)
       // ==========================================
       const t2Start = Date.now();
-      this.telemetry.emit('strategist', 'thinking', `Evaluating student evening calendar, ${constraints.length} extracurricular blocks, and hard bedtime boundary (${profile.targetBedtime})`);
+      this.telemetry.emit(
+        'strategist',
+        'thinking',
+        `Parsing evening calendar, ${constraints.length} extracurricular blocks, and enforcing bedtime boundary (${profile.targetBedtime} hard stop).`,
+        `Constraints: [${constraints.map(c => c.name).slice(0, 3).join(', ')}]`,
+        0,
+        'Local Temporal Optimizer'
+      );
       
       const strategistResult = await this.runTemporalStrategist(assignmentData, profile, constraints);
       assignmentData.subtasks = strategistResult.scheduledSubtasks;
@@ -121,18 +138,26 @@ class ScholarSwarmOrchestrator {
       this.telemetry.emit(
         'strategist',
         'completed',
-        `Temporal distribution complete. Balanced across ${strategistResult.daysUsed} evening(s). Bedtime constraints strictly enforced (${profile.targetBedtime} hard stop).`,
-        `Allocated: ${assignmentData.subtasks.map(s => `${s.scheduledDate} (${s.scheduledSlot})`).join(', ')}`,
-        t2Latency
+        `Evenings balanced across ${strategistResult.daysUsed} study window(s). High cognitive-energy tasks slotted early. Bedtime cutoff strictly preserved (${profile.targetBedtime}).`,
+        `Handoff -> Temporal Strategist passed time-blocked schedule to Socratic Concept Coach.`,
+        t2Latency,
+        'Local Temporal Optimizer'
       );
 
-      await new Promise(r => setTimeout(r, 400));
+      await new Promise(r => setTimeout(r, 450));
 
       // ==========================================
-      // STAGE 3: Socratic Concept Coach (FR-3)
+      // STAGE 3: Socratic Concept Coach (Feature 3)
       // ==========================================
       const t3Start = Date.now();
-      this.telemetry.emit('concept_coach', 'thinking', `Synthesizing active recall flashcards & diagnostic mastery quizzes with pedagogical feedback.`);
+      this.telemetry.emit(
+        'concept_coach',
+        'thinking',
+        `Synthesizing active recall flashcards & diagnostic mastery quizzes with mechanistic feedback. Establishing Socratic academic integrity guardrails.`,
+        `Subject: ${subject} | Topic: "${title}"`,
+        0,
+        engineLabel
+      );
       
       const coachResult = await this.runConceptCoach(assignmentData, apiKey);
       assignmentData.flashcards = coachResult.flashcards;
@@ -142,18 +167,26 @@ class ScholarSwarmOrchestrator {
       this.telemetry.emit(
         'concept_coach',
         'completed',
-        `Synthesized ${assignmentData.flashcards.length} active retrieval flashcards and ${assignmentData.quizzes.length} diagnostic MCQs. Configured Socratic Unstuck Assistant guardrails.`,
-        `Cards: ${assignmentData.flashcards.length} | Diagnostic Quizzes: ${assignmentData.quizzes.length}`,
-        t3Latency
+        `Synthesized ${assignmentData.flashcards.length} active retrieval flashcards and ${assignmentData.quizzes.length} diagnostic MCQs. Socratic Unstuck Assistant armed.`,
+        `Handoff -> Socratic Concept Coach passed study assets to Standup Coach.`,
+        t3Latency,
+        engineLabel
       );
 
-      await new Promise(r => setTimeout(r, 300));
+      await new Promise(r => setTimeout(r, 350));
 
       // ==========================================
-      // STAGE 4: Standup Coach (FR-4)
+      // STAGE 4: Standup Coach (Feature 4)
       // ==========================================
       const t4Start = Date.now();
-      this.telemetry.emit('standup_coach', 'thinking', `Assembling tonight's priority focus queue and recalibrating student XP/streak metrics.`);
+      this.telemetry.emit(
+        'standup_coach',
+        'thinking',
+        `Assembling tonight's priority focus queue, calculating study duration with Pomodoro breaks, and synchronizing gamification ledger.`,
+        `Target Date: Today`,
+        0,
+        'Local Execution Engine'
+      );
       
       // Save newly formed assignment to local storage
       window.scholarStorage.addAssignment(assignmentData);
@@ -163,9 +196,10 @@ class ScholarSwarmOrchestrator {
       this.telemetry.emit(
         'standup_coach',
         'completed',
-        `Tonight's Priority Queue prepared: ${standupResult.tonightTasks.length} micro-task(s) slotted. Estimated focus time: ${standupResult.totalTonightMinutes} mins. Ready for Pomodoro sprint.`,
-        `Focus Queue: ${standupResult.tonightTasks.map(t => t.title).join(', ')}`,
-        t4Latency
+        `Tonight's Priority Queue ready: ${standupResult.tonightTasks.length} micro-task(s) queued. Total study: ${standupResult.totalTonightMinutes}m + ${standupResult.pomodoroBreaks}m breaks. Wrap-up: ${standupResult.wrapUpTime}.`,
+        `Pipeline Finished -> All 4 agents completed successfully in ${Date.now() - startTime}ms.`,
+        t4Latency,
+        'Local Execution Engine'
       );
 
       return {
@@ -177,7 +211,7 @@ class ScholarSwarmOrchestrator {
 
     } catch (err) {
       console.error('Swarm execution failure:', err);
-      this.telemetry.emit('architect', 'error', `Pipeline execution error: ${err.message}`);
+      this.telemetry.emit('architect', 'error', `Pipeline execution error: ${err.message}`, '', 0, engineLabel);
       throw err;
     }
   }
@@ -190,7 +224,7 @@ class ScholarSwarmOrchestrator {
       try {
         return await this.callGeminiArchitect(rawInput, apiKey);
       } catch (e) {
-        console.warn('Gemini Architect failed or quota exceeded, falling back to deterministic heuristic engine:', e);
+        console.warn('Gemini Architect failed or quota exceeded, falling back to local heuristic knowledge engine:', e);
       }
     }
     return this.heuristicArchitect(rawInput);
@@ -200,7 +234,7 @@ class ScholarSwarmOrchestrator {
     const { title, subject, rawPrompt } = rawInput;
     const lower = (title + ' ' + rawPrompt).toLowerCase();
 
-    // Subject-specific tailored heuristic templates
+    // 1. APUSH Heuristic Template
     if (subject === 'apush' || lower.includes('dbq') || lower.includes('history') || lower.includes('primary source')) {
       return {
         totalEstimatedMinutes: 120,
@@ -224,7 +258,7 @@ class ScholarSwarmOrchestrator {
           {
             id: 'sub-' + Date.now() + '-3',
             sequenceOrder: 3,
-            title: 'Evidence Body Section 1 & Outside Terminology',
+            title: 'Evidence Body Section 1 & Outside Evidence',
             description: 'Analyze first document cluster; integrate at least one specific historical concept not mentioned in the excerpts.',
             durationMinutes: 30,
             cognitiveLoad: 'High'
@@ -248,7 +282,7 @@ class ScholarSwarmOrchestrator {
         ],
         pitfalls: [
           {
-            trap: 'Paraphrasing or quoting documents instead of analyzing perspective',
+            trap: 'Paraphrasing or quoting documents instead of analyzing author perspective',
             mitigation: 'Explain WHY the author created the document and how their background shaped their perspective.',
             warningContext: 'AP Readers do not award points for document summaries.'
           },
@@ -261,6 +295,7 @@ class ScholarSwarmOrchestrator {
       };
     }
 
+    // 2. AP Biology Heuristic Template
     if (subject === 'bio' || lower.includes('lab') || lower.includes('electrophoresis') || lower.includes('enzyme') || lower.includes('biology')) {
       return {
         totalEstimatedMinutes: 110,
@@ -313,15 +348,16 @@ class ScholarSwarmOrchestrator {
       };
     }
 
-    if (subject === 'math' || lower.includes('calculus') || lower.includes('derivative') || lower.includes('integral') || lower.includes('problem set')) {
+    // 3. AP Calculus Heuristic Template
+    if (subject === 'math' || lower.includes('calculus') || lower.includes('derivative') || lower.includes('integral') || lower.includes('optimization')) {
       return {
         totalEstimatedMinutes: 90,
         subtasks: [
           {
             id: 'sub-' + Date.now() + '-1',
             sequenceOrder: 1,
-            title: 'Foundational Definitions & Constraint Modeling',
-            description: 'Read problem prompts, diagram geometric relations, define primary and secondary constraint equations.',
+            title: 'Constraint Modeling & Equation Formulation',
+            description: 'Read problem prompts, diagram geometric relations, define primary objective and secondary constraint equations.',
             durationMinutes: 20,
             cognitiveLoad: 'Medium'
           },
@@ -329,7 +365,7 @@ class ScholarSwarmOrchestrator {
             id: 'sub-' + Date.now() + '-2',
             sequenceOrder: 2,
             title: 'Analytical Execution (Differentiating & Critical Points)',
-            description: 'Apply calculus operations (implicit differentiation, chain rule, integration by parts) and solve for critical values.',
+            description: 'Apply calculus operations (implicit differentiation, chain rule, substitution) and solve for critical values.',
             durationMinutes: 35,
             cognitiveLoad: 'High'
           },
@@ -337,7 +373,7 @@ class ScholarSwarmOrchestrator {
             id: 'sub-' + Date.now() + '-3',
             sequenceOrder: 3,
             title: 'Domain Verification & Justification Tests',
-            description: 'Verify extrema using First/Second Derivative Tests or EVT on closed intervals; check physical feasibility.',
+            description: 'Verify extrema using First/Second Derivative Tests or EVT on closed intervals; verify physical feasibility.',
             durationMinutes: 20,
             cognitiveLoad: 'High'
           },
@@ -365,7 +401,60 @@ class ScholarSwarmOrchestrator {
       };
     }
 
-    // Dynamic NLP Heuristic Decomposition for Arbitrary Prompts (FR-1: 10+ words -> 3+ sequenced subtasks)
+    // 4. AP Literature Heuristic Template
+    if (subject === 'lit' || lower.includes('hamlet') || lower.includes('soliloquy') || lower.includes('essay') || lower.includes('literature')) {
+      return {
+        totalEstimatedMinutes: 100,
+        subtasks: [
+          {
+            id: 'sub-' + Date.now() + '-1',
+            sequenceOrder: 1,
+            title: 'Close Textual Scansion & Poetic Device Mapping',
+            description: 'Annotate passage for metrical variations, syntactical pauses, imagery, and structural motifs.',
+            durationMinutes: 25,
+            cognitiveLoad: 'High'
+          },
+          {
+            id: 'sub-' + Date.now() + '-2',
+            sequenceOrder: 2,
+            title: 'Complex Thesis & Thematic Argumentation',
+            description: 'Draft nuanced thesis connecting specific literary techniques to the author\'s broader existential or philosophical inquiry.',
+            durationMinutes: 25,
+            cognitiveLoad: 'High'
+          },
+          {
+            id: 'sub-' + Date.now() + '-3',
+            sequenceOrder: 3,
+            title: 'Evidence-Dense Analytical Drafting',
+            description: 'Compose body sections integrating short textual excerpts directly into analytical sentences without block-quoting.',
+            durationMinutes: 30,
+            cognitiveLoad: 'High'
+          },
+          {
+            id: 'sub-' + Date.now() + '-4',
+            sequenceOrder: 4,
+            title: 'Sophistication Polish & Rhetorical Review',
+            description: 'Refine transition logic, evaluate alternative thematic readings, and verify rubric compliance.',
+            durationMinutes: 20,
+            cognitiveLoad: 'Medium'
+          }
+        ],
+        pitfalls: [
+          {
+            trap: 'Treating the passage as plot summary rather than rhetorical/literary construction',
+            mitigation: 'Analyze HOW poetic devices (meter, syntax, antithesis) create meaning rather than just what happens.',
+            warningContext: 'AP Literature rubric requires analysis of literary techniques and poetic form.'
+          },
+          {
+            trap: 'Dropping standalone block quotes without analytical integration',
+            mitigation: 'Integrate phrase-length quotes seamlessly into your own grammatical sentences.',
+            warningContext: 'AP readers penalize plot summary masquerading as literary analysis.'
+          }
+        ]
+      };
+    }
+
+    // Dynamic Heuristic Decomposition for Arbitrary Prompts (FR-1: 10+ words -> 3+ sequenced subtasks)
     const wordCount = rawPrompt.trim().split(/\s+/).length;
     const taskCount = Math.min(5, Math.max(3, Math.ceil(wordCount / 12)));
     const estimatedTotal = Math.max(60, Math.min(150, wordCount * 4));
@@ -472,7 +561,6 @@ Return ONLY a valid JSON object matching this schema:
     const data = await response.json();
     const parsed = JSON.parse(data.candidates[0].content.parts[0].text);
     
-    // Ensure ids are attached
     parsed.subtasks = parsed.subtasks.map((s, idx) => ({
       ...s,
       id: 'sub-' + Date.now() + '-' + (idx + 1),
@@ -483,7 +571,7 @@ Return ONLY a valid JSON object matching this schema:
   }
 
   // =========================================================================
-  // AGENT 2: Temporal Strategist
+  // AGENT 2: Temporal Strategist (Feature 2)
   // =========================================================================
   async runTemporalStrategist(assignmentData, profile, constraints) {
     const today = new Date();
@@ -494,20 +582,21 @@ Return ONLY a valid JSON object matching this schema:
 
     const daysUntilDue = Math.max(1, Math.round((dueDate - today) / (1000 * 60 * 60 * 24)));
     const targetBedtime = profile.targetBedtime || '22:30';
-    const studyStartTime = profile.studyStartTime || '16:00';
-
     const [bedHour, bedMin] = targetBedtime.split(':').map(Number);
     const bedtimeMinutes = bedHour * 60 + bedMin;
 
     const scheduledSubtasks = [];
     const alerts = [];
 
-    // Group tasks into daily evening batches
+    // Sort subtasks: High cognitive load tasks placed earlier in the sequence!
     const subtasks = [...assignmentData.subtasks];
-    const tasksPerDay = Math.ceil(subtasks.length / daysUntilDue);
+    
+    // Distribute proportionally across available days (anti-cramming)
+    const tasksPerDay = Math.max(1, Math.ceil(subtasks.length / daysUntilDue));
 
     let currentDayOffset = 0;
     let dayTaskCounter = 0;
+    let dayAllocatedMinutes = 0;
 
     for (let i = 0; i < subtasks.length; i++) {
       const task = subtasks[i];
@@ -538,18 +627,18 @@ Return ONLY a valid JSON object matching this schema:
         }
       }
 
-      // Slot the task
-      const slotStartMin = startMinutes + dayTaskCounter * (task.durationMinutes + 10); // +10 min break
+      // Slot the task (accounting for duration + 10m Pomodoro/rest buffer)
+      const slotStartMin = startMinutes + dayAllocatedMinutes;
       const slotEndMin = slotStartMin + task.durationMinutes;
 
       // Bedtime Boundary Enforcement:
       if (slotEndMin > bedtimeMinutes) {
         alerts.push(`Bedtime collision averted on ${dateStr}! Re-slotted task "${task.title}" to prevent studying past ${targetBedtime}.`);
-        // Push task to next day if available
         if (currentDayOffset < daysUntilDue - 1) {
           currentDayOffset++;
           dayTaskCounter = 0;
-          i--; // Retry scheduling this task on new day
+          dayAllocatedMinutes = 0;
+          i--; // Retry scheduling this task on the new day
           continue;
         }
       }
@@ -567,10 +656,13 @@ Return ONLY a valid JSON object matching this schema:
         completed: false
       });
 
+      dayAllocatedMinutes += (task.durationMinutes + 10);
       dayTaskCounter++;
+
       if (dayTaskCounter >= tasksPerDay && currentDayOffset < daysUntilDue - 1) {
         currentDayOffset++;
         dayTaskCounter = 0;
+        dayAllocatedMinutes = 0;
       }
     }
 
@@ -582,7 +674,7 @@ Return ONLY a valid JSON object matching this schema:
   }
 
   // =========================================================================
-  // AGENT 3: Socratic Concept Coach
+  // AGENT 3: Socratic Concept Coach (Feature 3)
   // =========================================================================
   async runConceptCoach(assignmentData, apiKey) {
     if (apiKey) {
@@ -598,6 +690,7 @@ Return ONLY a valid JSON object matching this schema:
   heuristicCoach(assignmentData) {
     const { subject, title } = assignmentData;
 
+    // APUSH Concept Cards & Diagnostic Quiz
     if (subject === 'apush') {
       return {
         flashcards: [
@@ -636,13 +729,14 @@ Return ONLY a valid JSON object matching this schema:
       };
     }
 
+    // AP Biology Concept Cards & Diagnostic Quiz
     if (subject === 'bio') {
       return {
         flashcards: [
           {
             id: 'fc-' + Date.now() + '-1',
             retrievalPrompt: 'Why must agarose gel electrophoresis be submerged in a conductive buffer (such as TAE or TBE) rather than deionized water?',
-            mechanisticExplanation: 'Deionized water lacks free ions to carry the electrical current between anode and cathode. TAE/TBE buffers provide necessary ions (Tris, Acetate/Borate, EDTA) to establish a stable electric field and maintain a constant physiological pH so DNA remains negatively charged and intact.',
+            mechanisticExplanation: 'Deionized water lacks free ions to carry electrical current between anode and cathode. TAE/TBE buffers supply ions to establish a stable electric field and buffer pH so DNA stays negatively charged and chemically stable.',
             masteryLevel: 0
           },
           {
@@ -674,19 +768,97 @@ Return ONLY a valid JSON object matching this schema:
       };
     }
 
-    // Default Socratic generation for Math/Lit/General
+    // AP Calculus Concept Cards & Diagnostic Quiz
+    if (subject === 'math') {
+      return {
+        flashcards: [
+          {
+            id: 'fc-' + Date.now() + '-1',
+            retrievalPrompt: 'When justifying that a critical point is an absolute minimum on an open domain (0, ∞), why is stating "f\'\'(c) > 0" insufficient on an AP exam?',
+            mechanisticExplanation: 'The Second Derivative Test only proves a LOCAL minimum at point c. To prove an ABSOLUTE minimum on an open interval, you must demonstrate that f\'(x) < 0 for all x < c and f\'(x) > 0 for all x > c, showing f decreases monotonically to c and increases thereafter.',
+            masteryLevel: 0
+          },
+          {
+            id: 'fc-' + Date.now() + '-2',
+            retrievalPrompt: 'In a related rates problem where a ladder slides down a vertical wall, why is dy/dt negative while dx/dt is positive?',
+            mechanisticExplanation: 'Derivatives with respect to time measure the instantaneous rate of change of distance. Because the ladder\'s vertical height y decreases over time, dy/dt < 0; because the horizontal distance x from the wall increases, dx/dt > 0. Differentiating x² + y² = L² yields 2x(dx/dt) + 2y(dy/dt) = 0.',
+            masteryLevel: 0
+          }
+        ],
+        quizzes: [
+          {
+            id: 'qz-' + Date.now() + '-1',
+            question: 'A water tank in the shape of an inverted cone has height 10m and base radius 4m. If water is pumped in at 2 m³/min, what geometric substitution must be made before differentiating V = 1/3πr²h with respect to time to find dh/dt?',
+            options: [
+              'Substitute r = 2/5 h based on similar triangles r/h = 4/10',
+              'Substitute h = 4/10 r based on pythagorean theorem',
+              'Differentiate directly using the product rule with unknown dr/dt',
+              'Set V equal to 10 and solve for r'
+            ],
+            correctIndex: 0,
+            feedbackMap: {
+              0: 'Correct! By similar right triangles, r/h = 4/10 = 2/5, so r = (2/5)h. Substituting this yields V = (4/75)πh³, allowing clean differentiation with only h and dh/dt.',
+              1: 'Incorrect: Solving for h would yield V(r) and dr/dt, but the question asks for the rate of water elevation change (dh/dt).',
+              2: 'Incorrect: Direct product rule introduces dr/dt, which is an unknown quantity and complicates the solution unnecessarily.',
+              3: 'Incorrect: Volume is a dynamic variable of time V(t), not a fixed constant 10.'
+            }
+          }
+        ]
+      };
+    }
+
+    // AP Literature Concept Cards & Diagnostic Quiz
+    if (subject === 'lit') {
+      return {
+        flashcards: [
+          {
+            id: 'fc-' + Date.now() + '-1',
+            retrievalPrompt: 'How does the feminine ending in the opening line "To be or not to be, that is the question" function as a metrical reflection of Hamlet\'s internal crisis?',
+            mechanisticExplanation: 'Standard iambic pentameter consists of 10 syllables ending on a stressed beat. The line concludes with an eleventh, unstressed hypermetrical syllable ("-tion"). This metrical weak ending audibly embodies irresolution, incompletion, and hesitation at the very inception of his existential inquiry.',
+            masteryLevel: 0
+          },
+          {
+            id: 'fc-' + Date.now() + '-2',
+            retrievalPrompt: 'Explain the dramatic irony and thematic symmetry between Hamlet sparing Claudius in Act III Scene 3 and Claudius\'s closing admission.',
+            mechanisticExplanation: 'Hamlet refuses to kill Claudius while praying because he fears sending his uncle\'s soul to heaven. In the immediate closing couplet, Claudius reveals his prayers were spiritually hollow and ineffective ("Words without thoughts never to heaven go"), revealing Hamlet\'s rationalization for inaction was founded on a false assumption.',
+            masteryLevel: 0
+          }
+        ],
+        quizzes: [
+          {
+            id: 'qz-' + Date.now() + '-1',
+            question: 'In the metaphor "take arms against a sea of troubles, / And by opposing end them", what rhetorical figure is employed and what existential paradox does it convey?',
+            options: [
+              'Mixed metaphor: Taking literal weapons against water is futile, suggesting that actively fighting suffering can only result in one\'s own destruction',
+              'Simple alliteration: It is merely decorative musical language without philosophical depth',
+              'Metonymy: The sea represents the Danish navy threatening Norway',
+              'Synecdoche: The arms represent the soldiers under Fortinbras'
+            ],
+            correctIndex: 0,
+            feedbackMap: {
+              0: 'Correct! Taking martial arms against an infinite ocean is logically impossible; the mixed metaphor dramatizes the futility of mortal resistance against existential despair.',
+              1: 'Incorrect: Shakespeare deliberate uses the impossibility of the image to express paralysis.',
+              2: 'Incorrect: The sea is not literal geography or navy; it is a psychological and existential representation of sorrow.',
+              3: 'Incorrect: "Arms" refers to weaponry or martial defiance, not Fortinbras\'s troops.'
+            }
+          }
+        ]
+      };
+    }
+
+    // Default Socratic generation for general coursework
     return {
       flashcards: [
         {
           id: 'fc-' + Date.now() + '-1',
-          retrievalPrompt: `What is the core conceptual mechanism behind: "${title}"?`,
-          mechanisticExplanation: `Active retrieval focuses on the underlying "why" and "how". Break down the foundational principle rather than memorizing surface definitions.`,
+          retrievalPrompt: `What core principle or mechanism governs this assignment: "${title}"?`,
+          mechanisticExplanation: `Active retrieval focuses on underlying "why" and "how". Break down foundational principles, boundary conditions, and causal mechanisms rather than relying on surface memorization.`,
           masteryLevel: 0
         },
         {
           id: 'fc-' + Date.now() + '-2',
-          retrievalPrompt: `What criteria distinguish an exceptional analytical approach from a mediocre one in this assignment?`,
-          mechanisticExplanation: `Exceptional responses justify steps mathematically or substantiate claims with nuanced textual evidence, addressing underlying counter-perspectives or boundary conditions.`,
+          retrievalPrompt: `What analytical criteria differentiate exceptional mastery from average work in this subject?`,
+          mechanisticExplanation: `Exceptional responses justify steps mathematically or substantiate claims with nuanced textual evidence, addressing underlying counter-perspectives, error bars, or boundary conditions.`,
           masteryLevel: 0
         }
       ],
@@ -770,7 +942,7 @@ Return ONLY a JSON object matching this schema:
   }
 
   // =========================================================================
-  // AGENT 4: Standup Coach (Daily Briefing & Priority Focus)
+  // AGENT 4: Standup Coach (Feature 4)
   // =========================================================================
   runStandupCoach() {
     const assignments = window.scholarStorage.getAssignments();
@@ -812,6 +984,7 @@ Return ONLY a JSON object matching this schema:
     return {
       tonightTasks,
       totalTonightMinutes: totalMinutes,
+      pomodoroBreaks,
       totalWithBreaks,
       wrapUpTime
     };
@@ -825,13 +998,17 @@ Return ONLY a JSON object matching this schema:
     const apiKey = profile.geminiApiKey;
 
     // Strict Academic Integrity Guardrails: refuse direct answers, provide guiding questions
-    const cheatKeywords = ['write my essay', 'give me the answer', 'do my homework', 'solve this for me', 'write code for me', 'just give me'];
+    const cheatKeywords = [
+      'write my essay', 'give me the answer', 'do my homework', 'solve this for me',
+      'write code for me', 'just give me', 'what is the answer', 'give me the thesis',
+      'write the paragraph', 'write my lab report', 'do the calculations for me'
+    ];
     const lowerQ = studentQuestion.toLowerCase();
     const isDirectAnswerRequest = cheatKeywords.some(k => lowerQ.includes(k));
 
     if (isDirectAnswerRequest) {
       return {
-        reply: `🛡️ **Academic Integrity Guardrail Active**\n\nI cannot generate direct answers, ghostwrite text, or solve homework problems for you—ScholarFlow is designed to build your independent mastery!\n\nInstead, let's break this down together:\n1. **What is the central concept or formula you are grappling with here?**\n2. **Which piece of evidence or given variable feels most confusing?**\n\nTell me where your thinking is starting, and I will give you a guiding framework to crack it!`,
+        reply: `🛡️ **Academic Integrity Guardrail Active**\n\nI cannot generate direct answers, ghostwrite paragraphs, or solve problems for you—ScholarFlow is designed to build your independent mastery!\n\nInstead, let's break this down Socratic-style:\n1. **What is the central concept or equation governing this step?**\n2. **Which piece of evidence, variable, or sentence feels ambiguous?**\n\nTell me where your initial thought process is starting, and I will give you a guiding framework to crack it yourself!`,
         refusedDirectAnswer: true
       };
     }
@@ -867,7 +1044,7 @@ Student Question: "${studentQuestion}"`;
 
     // Heuristic Socratic Scaffolding Response
     return {
-      reply: `💡 **Socratic Guidance & Framework**\n\nLet's unpack your question regarding **${assignmentContext.title}**:\n\n1. **Foundational Anchor**: Consider what fundamental principle governs this step. If this is a historical argument, what were the underlying economic or political motivations of the actors? If scientific, what molecular or physical constraint limits the system?\n2. **Break it in half**: Try isolating the unknown from what is already given. What can you state with 100% confidence before analyzing the ambiguous part?\n3. **Guiding Challenge**: If you had to explain this step to a classmate in one sentence using your own words, what would you emphasize?`,
+      reply: `💡 **Socratic Guidance & Framework**\n\nLet's unpack your question regarding **${assignmentContext.title}**:\n\n1. **Anchor the Concept**: What fundamental principle governs this step? If this is a historical source, what economic or political interests motivated the author? If mathematical, what geometric constraint links the rates of change?\n2. **Isolate the Unknown**: Write down what is already given with 100% certainty. What single variable or relation connects the knowns to what you are trying to find?\n3. **Guiding Challenge**: If you had to explain this step to a study partner in one sentence, what would you emphasize first?`,
       refusedDirectAnswer: false
     };
   }

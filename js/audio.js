@@ -98,7 +98,7 @@ class ScholarAudioEngine {
   }
 
   /**
-   * Synthesizes an organic meditative bell chime (Pomodoro start/finish)
+   * Synthesizes a focused meditative bell chime (Pomodoro start/finish)
    */
   playBell(freq = 528, duration = 2.5) {
     this.initContext();
@@ -133,6 +133,13 @@ class ScholarAudioEngine {
     overtone.start(now);
     osc.stop(now + duration);
     overtone.stop(now + duration);
+  }
+
+  /**
+   * Gentle, mellow chime for short break start/end (432 Hz restorative frequency)
+   */
+  playBreakBell() {
+    this.playBell(432, 2.0);
   }
 
   /**

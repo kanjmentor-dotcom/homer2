@@ -1,6 +1,6 @@
 $port = 8080
 $prefix = "http://localhost:$port/"
-$root = "C:\Users\Anand private\.gemini\antigravity\scratch\scholarflow-ai"
+$root = if ($PSScriptRoot) { $PSScriptRoot } else { "C:\Users\Anand private\homer2" }
 
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add($prefix)
