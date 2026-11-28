@@ -40,47 +40,47 @@
 
   <link rel="stylesheet" href="css/styles.css">
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col md:flex-row font-sans selection:bg-indigo-100 selection:text-indigo-900">
+<body class="bg-[#F1F4F9] text-[#172033] min-h-screen flex flex-col md:flex-row font-sans selection:bg-indigo-100 selection:text-indigo-900">
 
   <!-- ============================================================ -->
   <!-- MOBILE TOP HEADER (VISIBLE ON MOBILE ONLY) -->
   <!-- ============================================================ -->
-  <header class="md:hidden sticky top-0 z-40 bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between shadow-sm">
+  <header class="md:hidden sticky top-0 z-40 bg-[#172033] border-b border-slate-800 px-4 py-3 flex items-center justify-between shadow-sm">
     <div class="flex items-center space-x-2.5">
       <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-sm">
         <i data-lucide="cpu" class="w-4 h-4"></i>
       </div>
       <div>
-        <h1 class="text-sm font-bold text-slate-900 tracking-tight">ScholarFlow AI</h1>
-        <p class="text-[10px] text-slate-500">Autonomous Homework Swarm</p>
+        <h1 class="text-sm font-bold text-white tracking-tight">ScholarFlow AI</h1>
+        <p class="text-[10px] text-slate-400">Autonomous Homework Swarm</p>
       </div>
     </div>
 
     <div class="flex items-center space-x-2">
-      <div class="flex items-center space-x-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
-        <i data-lucide="flame" class="w-3.5 h-3.5 text-amber-500 fill-amber-500/20"></i>
+      <div class="flex items-center space-x-1 px-2.5 py-1 rounded-full bg-[#1E293B] border border-slate-700 text-amber-300 text-[11px] font-semibold">
+        <i data-lucide="flame" class="w-3.5 h-3.5 text-amber-400 fill-amber-400/20"></i>
         <span id="mobile-streak-display">5d</span>
       </div>
-      <button id="btn-toggle-mobile-sidebar" class="p-2 rounded-lg text-slate-600 hover:bg-slate-100">
+      <button id="btn-toggle-mobile-sidebar" class="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800">
         <i data-lucide="menu" class="w-5 h-5"></i>
       </button>
     </div>
   </header>
 
   <!-- ============================================================ -->
-  <!-- SIDEBAR NAVIGATION (CLEAN SAAS DASHBOARD) -->
+  <!-- SIDEBAR NAVIGATION (DEEP NAVY SAAS SIDEBAR) -->
   <!-- ============================================================ -->
-  <aside id="main-sidebar" class="hidden md:flex flex-col w-64 bg-white border-r border-slate-200 h-screen sticky top-0 shrink-0 z-30 transition-transform">
+  <aside id="main-sidebar" class="hidden md:flex flex-col w-64 bg-[#172033] border-r border-slate-800 h-screen sticky top-0 shrink-0 z-30 transition-transform">
     
     <!-- Sidebar Header: Brand & App Identity -->
-    <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+    <div class="p-5 border-b border-slate-800 flex items-center justify-between">
       <div class="flex items-center space-x-3">
-        <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-sm shadow-indigo-100">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-950/40">
           <i data-lucide="cpu" class="w-5 h-5"></i>
         </div>
         <div>
-          <h2 class="text-sm font-bold text-slate-900 tracking-tight">ScholarFlow AI</h2>
-          <span class="inline-flex items-center text-[10px] font-medium text-indigo-700 bg-indigo-50 px-1.5 py-0.2 rounded border border-indigo-100">
+          <h2 class="text-sm font-bold text-white tracking-tight">ScholarFlow AI</h2>
+          <span class="inline-flex items-center text-[10px] font-medium text-indigo-300 bg-[#1E293B] px-1.5 py-0.2 rounded border border-indigo-500/30">
             4-Agent Swarm
           </span>
         </div>
@@ -88,19 +88,19 @@
     </div>
 
     <!-- Student Profile Badge in Sidebar -->
-    <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
+    <div class="px-5 py-3.5 border-b border-slate-800 bg-[#1E293B]/60 flex items-center justify-between">
       <div class="flex items-center space-x-2.5 min-w-0">
-        <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs shrink-0">
+        <div class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
           AR
         </div>
         <div class="min-w-0">
-          <div class="text-xs font-bold text-slate-800 truncate">Alex Rivera</div>
-          <div class="text-[10px] text-slate-500 truncate">Junior • 6 AP/Honors</div>
+          <div class="text-xs font-bold text-white truncate">Alex Rivera</div>
+          <div class="text-[10px] text-slate-400 truncate">Junior • 6 AP/Honors</div>
         </div>
       </div>
       <div class="flex items-center space-x-1">
-        <button id="btn-open-settings" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white border border-transparent hover:border-slate-200 transition" title="Engine & Settings">
-          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-500"></i>
+        <button id="btn-open-settings" class="p-1.5 rounded-lg text-slate-400 hover:text-amber-400 hover:bg-slate-800 transition" title="Engine & Settings">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
         </button>
       </div>
     </div>
@@ -115,7 +115,7 @@
       <button class="sidebar-nav-btn" data-view="assignments">
         <i data-lucide="file-text" class="w-4 h-4 mr-2.5 nav-icon"></i>
         <span>Assignments</span>
-        <span class="ml-auto text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200" id="sidebar-asg-count">4</span>
+        <span class="ml-auto text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#1E293B] text-slate-300 border border-slate-700" id="sidebar-asg-count">4</span>
       </button>
 
       <button class="sidebar-nav-btn" data-view="planner">
@@ -134,30 +134,30 @@
       </button>
 
       <button class="sidebar-nav-btn" data-view="swarm">
-        <i data-lucide="network" class="w-4 h-4 mr-2.5 nav-icon text-indigo-500"></i>
+        <i data-lucide="network" class="w-4 h-4 mr-2.5 nav-icon text-indigo-400"></i>
         <span>Swarm Monitor</span>
-        <span class="ml-auto w-2 h-2 rounded-full bg-emerald-500"></span>
+        <span class="ml-auto w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
       </button>
     </nav>
 
     <!-- Sidebar Bottom: Progress & Routine Quick Card -->
-    <div class="p-4 m-3 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+    <div class="p-4 m-3 rounded-xl bg-[#1E293B] border border-slate-800 space-y-3 shadow-inner">
       <div class="flex items-center justify-between text-xs">
-        <span class="font-bold text-slate-700" id="sidebar-level">Level 3 Scholar</span>
-        <span class="text-[10px] font-mono text-slate-500" id="sidebar-xp-text">240/400 XP</span>
+        <span class="font-bold text-white" id="sidebar-level">Level 3 Scholar</span>
+        <span class="text-[10px] font-mono text-slate-400" id="sidebar-xp-text">240/400 XP</span>
       </div>
       
-      <div class="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
-        <div id="sidebar-xp-bar" class="bg-indigo-600 h-1.5 rounded-full transition-all duration-300" style="width: 60%"></div>
+      <div class="w-full bg-[#0F172A] rounded-full h-1.5 overflow-hidden">
+        <div id="sidebar-xp-bar" class="bg-indigo-500 h-1.5 rounded-full transition-all duration-300" style="width: 60%"></div>
       </div>
 
-      <div class="pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px] text-slate-600">
+      <div class="pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
         <div class="flex items-center space-x-1.5">
-          <i data-lucide="flame" class="w-3.5 h-3.5 text-amber-500 fill-amber-500/20"></i>
-          <span class="font-semibold" id="sidebar-streak">5-Day Streak</span>
+          <i data-lucide="flame" class="w-3.5 h-3.5 text-amber-400 fill-amber-400/20"></i>
+          <span class="font-semibold text-slate-200" id="sidebar-streak">5-Day Streak</span>
         </div>
-        <button id="btn-open-schedule" class="text-indigo-600 hover:text-indigo-700 font-medium flex items-center space-x-1" title="Bedtime Defense">
-          <i data-lucide="moon" class="w-3 h-3 text-amber-500"></i>
+        <button id="btn-open-schedule" class="text-indigo-400 hover:text-indigo-300 font-medium flex items-center space-x-1" title="Bedtime Defense">
+          <i data-lucide="moon" class="w-3 h-3 text-amber-400"></i>
           <span id="sidebar-bedtime">10:30 PM</span>
         </button>
       </div>
@@ -232,39 +232,47 @@
         <!-- 4 Key Metrics Overview -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="saas-card p-4">
-            <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
-              <span>Study Streak</span>
-              <i data-lucide="flame" class="w-4 h-4 text-amber-500"></i>
+            <div class="flex items-center justify-between text-xs text-slate-500 mb-2">
+              <span class="font-medium text-slate-600">Study Streak</span>
+              <div class="w-7 h-7 rounded-lg bg-amber-50 border border-amber-200/60 flex items-center justify-center text-amber-600">
+                <i data-lucide="flame" class="w-4 h-4 fill-amber-500/20"></i>
+              </div>
             </div>
-            <div class="text-xl font-bold text-slate-900" id="dash-streak">5 Days Active</div>
-            <p class="text-[11px] text-slate-400 mt-0.5">Consecutive daily sessions</p>
+            <div class="text-xl font-bold text-[#172033]" id="dash-streak">5 Days Active</div>
+            <p class="text-[11px] text-slate-500 mt-0.5">Consecutive daily sessions</p>
           </div>
 
           <div class="saas-card p-4">
-            <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
-              <span>Tonight's Workload</span>
-              <i data-lucide="clock" class="w-4 h-4 text-indigo-600"></i>
+            <div class="flex items-center justify-between text-xs text-slate-500 mb-2">
+              <span class="font-medium text-slate-600">Tonight's Workload</span>
+              <div class="w-7 h-7 rounded-lg bg-indigo-50 border border-indigo-200/60 flex items-center justify-center text-indigo-600">
+                <i data-lucide="clock" class="w-4 h-4"></i>
+              </div>
             </div>
-            <div class="text-xl font-bold text-slate-900" id="dash-tonight-min">75 Mins</div>
-            <p class="text-[11px] text-slate-400 mt-0.5" id="dash-tonight-wrap">Est. Wrap: 8:15 PM</p>
+            <div class="text-xl font-bold text-[#172033]" id="dash-tonight-min">75 Mins</div>
+            <p class="text-[11px] text-slate-500 mt-0.5" id="dash-tonight-wrap">Est. Wrap: 8:15 PM</p>
           </div>
 
           <div class="saas-card p-4">
-            <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
-              <span>Active Coursework</span>
-              <i data-lucide="book-open" class="w-4 h-4 text-purple-600"></i>
+            <div class="flex items-center justify-between text-xs text-slate-500 mb-2">
+              <span class="font-medium text-slate-600">Active Coursework</span>
+              <div class="w-7 h-7 rounded-lg bg-purple-50 border border-purple-200/60 flex items-center justify-center text-purple-600">
+                <i data-lucide="book-open" class="w-4 h-4"></i>
+              </div>
             </div>
-            <div class="text-xl font-bold text-slate-900" id="dash-active-asg">4 Courses</div>
-            <p class="text-[11px] text-slate-400 mt-0.5">APUSH, Bio, Calc, Lit</p>
+            <div class="text-xl font-bold text-[#172033]" id="dash-active-asg">4 Courses</div>
+            <p class="text-[11px] text-slate-500 mt-0.5">APUSH, Bio, Calc, Lit</p>
           </div>
 
           <div class="saas-card p-4">
-            <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
-              <span>Bedtime Hard Stop</span>
-              <i data-lucide="moon" class="w-4 h-4 text-emerald-600"></i>
+            <div class="flex items-center justify-between text-xs text-slate-500 mb-2">
+              <span class="font-medium text-slate-600">Bedtime Hard Stop</span>
+              <div class="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-200/60 flex items-center justify-center text-emerald-600">
+                <i data-lucide="moon" class="w-4 h-4"></i>
+              </div>
             </div>
-            <div class="text-xl font-bold text-slate-900" id="dash-bedtime">10:30 PM</div>
-            <p class="text-[11px] text-emerald-600 mt-0.5">Sleep strictly protected</p>
+            <div class="text-xl font-bold text-[#172033]" id="dash-bedtime">10:30 PM</div>
+            <p class="text-[11px] text-emerald-700 font-medium mt-0.5">Sleep strictly protected</p>
           </div>
         </div>
 
@@ -273,12 +281,14 @@
           
           <!-- Left Column: Today's Priorities (7 cols) -->
           <div class="lg:col-span-7 saas-card p-5 space-y-4">
-            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div class="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
               <div class="flex items-center space-x-2">
-                <i data-lucide="check-circle" class="w-4 h-4 text-indigo-600"></i>
-                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Today's Priority Focus Queue</h3>
+                <div class="w-6 h-6 rounded-md bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
+                  <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
+                </div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-[#172033]">Today's Priority Focus Queue</h3>
               </div>
-              <button class="btn-goto-view text-xs text-indigo-600 hover:text-indigo-700 font-semibold" data-view="standup">
+              <button class="btn-goto-view text-xs text-indigo-600 hover:text-indigo-800 font-semibold" data-view="standup">
                 Open Standup & Timer &rarr;
               </button>
             </div>
@@ -293,12 +303,14 @@
             
             <!-- Active Coursework Milestones -->
             <div class="saas-card p-5 space-y-4">
-              <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div class="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
                 <div class="flex items-center space-x-2">
-                  <i data-lucide="layers" class="w-4 h-4 text-amber-500"></i>
-                  <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Upcoming Assignments</h3>
+                  <div class="w-6 h-6 rounded-md bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
+                    <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+                  </div>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-[#172033]">Upcoming Assignments</h3>
                 </div>
-                <button class="btn-goto-view text-xs text-indigo-600 hover:text-indigo-700 font-semibold" data-view="assignments">
+                <button class="btn-goto-view text-xs text-indigo-600 hover:text-indigo-800 font-semibold" data-view="assignments">
                   View All &rarr;
                 </button>
               </div>
@@ -308,47 +320,50 @@
               </div>
             </div>
 
-            <!-- AI Agent Activity Status Card -->
-            <div class="saas-card p-5 space-y-3">
-              <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+            <!-- AI Agent Activity Status Card (Visually Distinct Lavender Panel) -->
+            <div class="agent-panel-tinted p-5 space-y-3">
+              <div class="flex items-center justify-between pb-2 border-b border-indigo-100">
                 <div class="flex items-center space-x-2">
-                  <i data-lucide="network" class="w-4 h-4 text-indigo-600"></i>
-                  <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">AI Swarm Status</h3>
+                  <div class="w-6 h-6 rounded-md bg-indigo-100 flex items-center justify-center text-indigo-700">
+                    <i data-lucide="network" class="w-3.5 h-3.5"></i>
+                  </div>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-[#172033]">AI Swarm Status</h3>
                 </div>
-                <button class="btn-goto-view text-xs text-indigo-600 hover:text-indigo-700 font-semibold" data-view="swarm">
-                  Open Swarm Monitor &rarr;
+                <button class="btn-goto-view text-xs text-indigo-600 hover:text-indigo-800 font-semibold flex items-center space-x-1" data-view="swarm">
+                  <span>Monitor</span>
+                  <i data-lucide="chevron-right" class="w-3 h-3"></i>
                 </button>
               </div>
 
               <div class="grid grid-cols-2 gap-2 text-xs">
-                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
+                <div class="p-2.5 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-between shadow-xs">
                   <div>
-                    <div class="font-bold text-slate-800 text-[11px]">Task Architect</div>
-                    <div class="text-[10px] text-slate-400">Cognitive deconstruction</div>
+                    <div class="font-bold text-[#172033] text-[11px]">Task Architect</div>
+                    <div class="text-[10px] text-slate-500">Cognitive deconstruction</div>
                   </div>
                   <span class="w-2 h-2 rounded-full bg-emerald-500" title="Ready"></span>
                 </div>
 
-                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
+                <div class="p-2.5 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-between shadow-xs">
                   <div>
-                    <div class="font-bold text-slate-800 text-[11px]">Temporal Strategist</div>
-                    <div class="text-[10px] text-slate-400">Bedtime & routine</div>
+                    <div class="font-bold text-[#172033] text-[11px]">Temporal Strategist</div>
+                    <div class="text-[10px] text-slate-500">Bedtime & routine</div>
                   </div>
                   <span class="w-2 h-2 rounded-full bg-emerald-500" title="Ready"></span>
                 </div>
 
-                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
+                <div class="p-2.5 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-between shadow-xs">
                   <div>
-                    <div class="font-bold text-slate-800 text-[11px]">Concept Coach</div>
-                    <div class="text-[10px] text-slate-400">Active recall & quizzes</div>
+                    <div class="font-bold text-[#172033] text-[11px]">Concept Coach</div>
+                    <div class="text-[10px] text-slate-500">Active recall & quizzes</div>
                   </div>
                   <span class="w-2 h-2 rounded-full bg-emerald-500" title="Ready"></span>
                 </div>
 
-                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
+                <div class="p-2.5 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-between shadow-xs">
                   <div>
-                    <div class="font-bold text-slate-800 text-[11px]">Standup Coach</div>
-                    <div class="text-[10px] text-slate-400">Focus sprint queue</div>
+                    <div class="font-bold text-[#172033] text-[11px]">Standup Coach</div>
+                    <div class="text-[10px] text-slate-500">Focus sprint queue</div>
                   </div>
                   <span class="w-2 h-2 rounded-full bg-emerald-500" title="Ready"></span>
                 </div>
@@ -796,9 +811,9 @@
               </div>
             </div>
 
-            <!-- Digital Timer Display -->
-            <div class="text-center py-6 bg-slate-50 rounded-2xl border border-slate-200">
-              <div id="pomodoro-timer" class="font-mono text-5xl font-extrabold text-slate-900 tracking-wider my-1">
+            <!-- Digital Timer Display (Indigo Focus Studio) -->
+            <div class="pomodoro-timer-box text-center py-6">
+              <div id="pomodoro-timer" class="font-mono text-5xl font-extrabold text-[#172033] tracking-wider my-1">
                 25:00
               </div>
               <span id="pomodoro-state-label" class="text-[11px] uppercase tracking-wider font-semibold text-indigo-700">
@@ -899,73 +914,83 @@
           </div>
         </div>
 
-        <!-- 4 Specialized Agents Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          
-          <!-- Agent 1: Task Architect -->
-          <div id="node-architect" class="agent-node p-5 space-y-2 shadow-sm">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center space-x-2">
-                <div class="p-2 rounded-lg bg-indigo-50 text-indigo-600">
-                  <i data-lucide="layers" class="w-4 h-4"></i>
-                </div>
-                <h4 class="text-xs font-bold text-slate-900">1. Task Architect</h4>
-              </div>
-              <span class="node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">IDLE</span>
+        <!-- 4 Specialized Agents Cards (Visually Distinct Lavender Panel) -->
+        <div class="agent-panel-tinted p-5 md:p-6 space-y-4">
+          <div class="flex items-center justify-between pb-2 border-b border-indigo-100">
+            <div class="flex items-center space-x-2">
+              <i data-lucide="cpu" class="w-4 h-4 text-indigo-600"></i>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-[#172033]">Specialized Autonomous Agents</h3>
             </div>
-            <p class="text-[11px] text-slate-500 leading-relaxed">
-              Deconstructs raw prompts into sequenced 15–35m tasks and identifies course-specific pedagogical pitfalls.
-            </p>
+            <span class="text-[11px] text-indigo-700 font-mono font-medium">4 Agents Active</span>
           </div>
 
-          <!-- Agent 2: Temporal Strategist -->
-          <div id="node-strategist" class="agent-node p-5 space-y-2 shadow-sm">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center space-x-2">
-                <div class="p-2 rounded-lg bg-amber-50 text-amber-600">
-                  <i data-lucide="calendar" class="w-4 h-4"></i>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            
+            <!-- Agent 1: Task Architect -->
+            <div id="node-architect" class="agent-node p-5 space-y-2">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                  <div class="p-2 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100">
+                    <i data-lucide="layers" class="w-4 h-4"></i>
+                  </div>
+                  <h4 class="text-xs font-bold text-[#172033]">1. Task Architect</h4>
                 </div>
-                <h4 class="text-xs font-bold text-slate-900">2. Temporal Strategist</h4>
+                <span class="node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">IDLE</span>
               </div>
-              <span class="node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">IDLE</span>
+              <p class="text-[11px] text-slate-500 leading-relaxed">
+                Deconstructs raw prompts into sequenced 15–35m tasks and identifies course-specific pedagogical pitfalls.
+              </p>
             </div>
-            <p class="text-[11px] text-slate-500 leading-relaxed">
-              Balances tasks around athletics, clubs, and dinner; strictly enforces the 10:30 PM bedtime boundary.
-            </p>
-          </div>
 
-          <!-- Agent 3: Concept Coach -->
-          <div id="node-coach" class="agent-node p-5 space-y-2 shadow-sm">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center space-x-2">
-                <div class="p-2 rounded-lg bg-emerald-50 text-emerald-600">
-                  <i data-lucide="brain-circuit" class="w-4 h-4"></i>
+            <!-- Agent 2: Temporal Strategist -->
+            <div id="node-strategist" class="agent-node p-5 space-y-2">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                  <div class="p-2 rounded-lg bg-amber-50 text-amber-600 border border-amber-100">
+                    <i data-lucide="calendar" class="w-4 h-4"></i>
+                  </div>
+                  <h4 class="text-xs font-bold text-[#172033]">2. Temporal Strategist</h4>
                 </div>
-                <h4 class="text-xs font-bold text-slate-900">3. Concept Coach</h4>
+                <span class="node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">IDLE</span>
               </div>
-              <span class="node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">IDLE</span>
+              <p class="text-[11px] text-slate-500 leading-relaxed">
+                Balances tasks around athletics, clubs, and dinner; strictly enforces the 10:30 PM bedtime boundary.
+              </p>
             </div>
-            <p class="text-[11px] text-slate-500 leading-relaxed">
-              Synthesizes 3D flashcards, diagnostic MCQs with explanations, and maintains Socratic anti-cheating guardrails.
-            </p>
-          </div>
 
-          <!-- Agent 4: Standup Coach -->
-          <div id="node-standup" class="agent-node p-5 space-y-2 shadow-sm">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center space-x-2">
-                <div class="p-2 rounded-lg bg-purple-50 text-purple-600">
-                  <i data-lucide="flag" class="w-4 h-4"></i>
+            <!-- Agent 3: Concept Coach -->
+            <div id="node-coach" class="agent-node p-5 space-y-2">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                  <div class="p-2 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100">
+                    <i data-lucide="brain-circuit" class="w-4 h-4"></i>
+                  </div>
+                  <h4 class="text-xs font-bold text-[#172033]">3. Concept Coach</h4>
                 </div>
-                <h4 class="text-xs font-bold text-slate-900">4. Standup Coach</h4>
+                <span class="node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">IDLE</span>
               </div>
-              <span class="node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">IDLE</span>
+              <p class="text-[11px] text-slate-500 leading-relaxed">
+                Synthesizes 3D flashcards, diagnostic MCQs with explanations, and maintains Socratic anti-cheating guardrails.
+              </p>
             </div>
-            <p class="text-[11px] text-slate-500 leading-relaxed">
-              Prepares tonight's priority focus queue, runs Pomodoro sprints with pink noise, and tracks XP & streak progression.
-            </p>
-          </div>
 
+            <!-- Agent 4: Standup Coach -->
+            <div id="node-standup" class="agent-node p-5 space-y-2">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                  <div class="p-2 rounded-lg bg-purple-50 text-purple-600 border border-purple-100">
+                    <i data-lucide="flag" class="w-4 h-4"></i>
+                  </div>
+                  <h4 class="text-xs font-bold text-[#172033]">4. Standup Coach</h4>
+                </div>
+                <span class="node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">IDLE</span>
+              </div>
+              <p class="text-[11px] text-slate-500 leading-relaxed">
+                Prepares tonight's priority focus queue, runs Pomodoro sprints with pink noise, and tracks XP & streak progression.
+              </p>
+            </div>
+
+          </div>
         </div>
 
         <!-- Telemetry Log Terminal (Expandable & Readable) -->

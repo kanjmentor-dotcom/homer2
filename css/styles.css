@@ -1,19 +1,28 @@
-/* ScholarFlow AI - Clean, Professional EdTech SaaS Design System */
+/* ScholarFlow AI - Clean, Professional High-Contrast EdTech SaaS Design System */
 
 :root {
+  --color-sidebar: #172033;
+  --color-bg: #f1f4f9;
+  --color-card: #ffffff;
+  --color-primary: #6366f1;
+  --color-secondary: #8b5cf6;
+  --color-text-main: #172033;
+  --color-text-secondary: #64748b;
+  --color-border: #e2e8f0;
+
   --color-apush: #d97706;
   --color-bio: #059669;
   --color-math: #0891b2;
   --color-lit: #7c3aed;
   --color-chem: #e11d48;
-  --color-general: #4f46e5;
+  --color-general: #6366f1;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 body {
   font-family: var(--font-sans);
-  background-color: #f8fafc; /* Slate 50 */
-  color: #0f172a; /* Slate 900 */
+  background-color: var(--color-bg); /* Soft blue-gray #F1F4F9 */
+  color: var(--color-text-main); /* Dark navy #172033 */
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
 }
@@ -24,7 +33,7 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: #e2e8f0;
 }
 ::-webkit-scrollbar-thumb {
   background: #cbd5e1;
@@ -37,9 +46,9 @@ body {
 /* Crisp Clean SaaS Cards */
 .saas-card {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--color-border);
   border-radius: 0.875rem; /* 14px */
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 1px 2px -1px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.03);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -49,11 +58,11 @@ body {
 
 .saas-card-subtle {
   background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--color-border);
   border-radius: 0.75rem;
 }
 
-/* Sidebar Navigation Items */
+/* Deep Navy Sidebar Navigation Items */
 .sidebar-nav-btn {
   display: flex;
   align-items: center;
@@ -62,27 +71,79 @@ body {
   border-radius: 0.625rem;
   font-size: 0.8125rem; /* 13px */
   font-weight: 500;
-  color: #475569;
+  color: #94a3b8; /* Light gray text */
   transition: all 0.15s ease;
   position: relative;
 }
 
 .sidebar-nav-btn:hover {
-  background-color: #f1f5f9;
-  color: #0f172a;
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
 }
 
 .sidebar-nav-btn.active {
-  background-color: #eef2ff; /* Indigo 50 */
-  color: #4f46e5; /* Indigo 600 */
+  background-color: #6366f1; /* Indigo highlight */
+  color: #ffffff;
   font-weight: 600;
+  box-shadow: 0 2px 4px 0 rgba(99, 102, 241, 0.3);
+}
+
+.sidebar-nav-btn .nav-icon {
+  color: inherit;
+  transition: color 0.15s ease;
 }
 
 .sidebar-nav-btn.active .nav-icon {
-  color: #4f46e5;
+  color: #ffffff;
 }
 
-/* 3D Interactive Flashcard Flip Animation (Clean EdTech Style) */
+/* AI Agent Panel (Light lavender / subtle indigo-tinted panel) */
+.agent-panel-tinted {
+  background-color: #f5f3ff; /* Very light lavender */
+  border: 1px solid #e0e7ff; /* Subtle indigo border */
+  border-radius: 1rem;
+}
+
+/* Agent Swarm Node States */
+.agent-node {
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: 0.875rem;
+  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+  transition: all 0.2s ease;
+}
+
+.agent-node.status-thinking {
+  border-color: #6366f1 !important; /* Indigo */
+  background: #ffffff;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25);
+}
+
+.agent-node.status-completed {
+  border-color: #10b981 !important; /* Emerald */
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.2);
+}
+
+.agent-node.status-error {
+  border-color: #ef4444 !important;
+  background: #fef2f2;
+}
+
+/* Pomodoro Timer Studio */
+.pomodoro-timer-box {
+  background-color: #eef2ff; /* Soft indigo-tinted */
+  border: 1px solid #c7d2fe;
+  border-radius: 1rem;
+}
+
+.pomodoro-mode-btn.active {
+  background-color: #6366f1;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* 3D Interactive Flashcard Flip Animation */
 .flashcard-scene {
   perspective: 1000px;
 }
@@ -112,37 +173,13 @@ body {
   justify-content: space-between;
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.05), 0 2px 4px -2px rgba(15, 23, 42, 0.05);
 }
 
 .flashcard-face-back {
   transform: rotateY(180deg);
   background: #fcfcfd;
   border-color: #c7d2fe; /* Light indigo */
-}
-
-/* Agent Swarm Node States (Professional & Subtle) */
-.agent-node {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 0.875rem;
-  transition: all 0.2s ease;
-}
-
-.agent-node.status-thinking {
-  border-color: #6366f1 !important; /* Indigo */
-  background: #fbfbfe;
-  box-shadow: 0 0 0 1px #6366f1;
-}
-
-.agent-node.status-completed {
-  border-color: #10b981 !important; /* Emerald */
-  background: #fcfdfd;
-}
-
-.agent-node.status-error {
-  border-color: #ef4444 !important;
-  background: #fef2f2;
 }
 
 /* Developer & Telemetry Terminal Styling */
@@ -206,7 +243,7 @@ body {
 .sound-bar {
   display: inline-block;
   width: 3px;
-  background-color: #4f46e5;
+  background-color: #6366f1;
   border-radius: 2px;
   animation: sound-dance 1.2s ease-in-out infinite alternate;
 }
@@ -222,20 +259,13 @@ body {
 
 /* Socratic Chat Bubbles */
 .chat-bubble-agent {
-  background: #f8fafc;
+  background: #ffffff;
   border: 1px solid #e2e8f0;
-  border-left: 3px solid #4f46e5;
-  color: #1e293b;
+  border-left: 3px solid #6366f1;
+  color: #172033;
 }
 
 .chat-bubble-student {
-  background: #4f46e5;
+  background: #6366f1;
   color: #ffffff;
-}
-
-/* Pomodoro Mode Pills */
-.pomodoro-mode-btn.active {
-  background-color: #4f46e5;
-  color: #ffffff;
-  font-weight: 600;
 }

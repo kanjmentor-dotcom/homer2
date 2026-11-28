@@ -313,7 +313,7 @@ document.addEventListener('DOMContentLoaded', () => {
                   <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded load-${task.cognitiveLoad}">${task.cognitiveLoad}</span>
                   <span class="text-[10px] text-slate-400 font-mono">${task.durationMinutes}m • ${task.scheduledSlot || 'Tonight'}</span>
                 </div>
-                <h4 class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(task.title)}</h4>
+                <h4 class="text-xs font-bold text-[#172033] truncate">${escapeHtml(task.title)}</h4>
               </div>
             </div>
             <button class="btn-start-focus-task p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition shrink-0" title="Start Focus Sprint on this task">
@@ -337,16 +337,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const pct = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
 
         const card = document.createElement('div');
-        card.className = 'p-3 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-300 transition cursor-pointer';
+        card.className = 'p-3 rounded-xl bg-white border border-slate-200 hover:border-slate-300 transition cursor-pointer shadow-xs';
         card.innerHTML = `
           <div class="flex items-center justify-between text-xs mb-1.5">
             <div class="flex items-center space-x-1.5 truncate">
               <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded badge-${asg.subject}">${asg.subject}</span>
-              <span class="font-semibold text-slate-800 truncate">${escapeHtml(asg.title)}</span>
+              <span class="font-semibold text-[#172033] truncate">${escapeHtml(asg.title)}</span>
             </div>
             <span class="text-[10px] font-mono text-slate-500 shrink-0 ml-2">${completedTasks}/${totalTasks}</span>
           </div>
-          <div class="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+          <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
             <div class="bg-indigo-600 h-1.5 rounded-full" style="width: ${pct}%"></div>
           </div>
         `;
@@ -669,15 +669,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
       constraints.forEach(c => {
         const card = document.createElement('div');
-        card.className = 'p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between';
+        card.className = 'p-3 rounded-lg bg-white border border-slate-200 flex items-center justify-between shadow-xs';
         card.innerHTML = `
           <div>
             <div class="flex items-center space-x-1.5 mb-0.5">
-              <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-200 text-slate-700">${dayNames[c.dayOfWeek]}</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 border border-slate-200">${dayNames[c.dayOfWeek]}</span>
               <span class="text-[10px] font-bold text-amber-700">${c.category || 'Routine'}</span>
             </div>
-            <div class="text-xs font-bold text-slate-800">${escapeHtml(c.name)}</div>
-            <div class="text-[10px] text-slate-400 font-mono">${c.startTime} - ${c.endTime}</div>
+            <div class="text-xs font-bold text-[#172033]">${escapeHtml(c.name)}</div>
+            <div class="text-[10px] text-slate-500 font-mono">${c.startTime} - ${c.endTime}</div>
           </div>
           <button class="btn-delete-ec text-slate-400 hover:text-rose-600 p-1.5 rounded-lg transition" data-id="${c.id}" title="Remove Commitment">
             <i data-lucide="trash-2" class="w-4 h-4"></i>
@@ -719,7 +719,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         const dayCard = document.createElement('div');
-        dayCard.className = 'p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5';
+        dayCard.className = 'p-4 rounded-xl bg-white border border-slate-200 space-y-2.5 shadow-xs';
 
         let ecTags = dayEC.map(c => `
           <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] bg-white border border-slate-200 text-slate-700">
@@ -937,9 +937,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     q.options.forEach((opt, idx) => {
       const btn = document.createElement('button');
-      btn.className = 'w-full text-left p-3.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-800 transition flex items-start space-x-2.5 shadow-sm';
+      btn.className = 'w-full text-left p-3.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-xs text-[#172033] font-medium transition flex items-start space-x-2.5 shadow-xs';
       btn.innerHTML = `
-        <span class="w-5 h-5 rounded bg-white font-bold text-slate-600 flex items-center justify-center shrink-0 text-[11px] border border-slate-200">${String.fromCharCode(65 + idx)}</span>
+        <span class="w-5 h-5 rounded bg-slate-100 font-bold text-slate-700 flex items-center justify-center shrink-0 text-[11px] border border-slate-200">${String.fromCharCode(65 + idx)}</span>
         <span class="flex-1 leading-relaxed">${escapeHtml(opt)}</span>
       `;
 
@@ -1210,7 +1210,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded load-${task.cognitiveLoad}">${task.cognitiveLoad}</span>
                 <span class="text-[10px] text-slate-400 font-mono">${task.durationMinutes}m • Slot: ${task.scheduledSlot || 'Tonight'}</span>
               </div>
-              <h4 class="text-xs font-bold text-slate-900 truncate">${escapeHtml(task.title)}</h4>
+              <h4 class="text-xs font-bold text-[#172033] truncate">${escapeHtml(task.title)}</h4>
               <p class="text-[11px] text-slate-500 truncate">${escapeHtml(task.description || '')}</p>
             </div>
           </div>
