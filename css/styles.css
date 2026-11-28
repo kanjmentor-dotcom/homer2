@@ -1,19 +1,21 @@
-/* ScholarFlow AI - Custom Design System & Dynamic Animations */
+/* ScholarFlow AI - Clean, Professional EdTech SaaS Design System */
 
 :root {
-  --color-apush: #f59e0b;
-  --color-bio: #10b981;
-  --color-math: #06b6d4;
-  --color-lit: #a855f7;
-  --color-chem: #f43f5e;
-  --color-general: #6366f1;
+  --color-apush: #d97706;
+  --color-bio: #059669;
+  --color-math: #0891b2;
+  --color-lit: #7c3aed;
+  --color-chem: #e11d48;
+  --color-general: #4f46e5;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background-color: #0b0f19;
-  color: #f1f5f9;
+  font-family: var(--font-sans);
+  background-color: #f8fafc; /* Slate 50 */
+  color: #0f172a; /* Slate 900 */
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* Custom Scrollbars */
@@ -22,64 +24,74 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0f172a;
+  background: #f1f5f9;
 }
 ::-webkit-scrollbar-thumb {
-  background: #334155;
-  border-radius: 3px;
+  background: #cbd5e1;
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: #94a3b8;
 }
 
-/* Glassmorphism Card Panels */
-.glass-panel {
-  background: rgba(15, 23, 42, 0.75);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+/* Crisp Clean SaaS Cards */
+.saas-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.875rem; /* 14px */
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 1px 2px -1px rgba(0, 0, 0, 0.04);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.glass-panel-subtle {
-  background: rgba(30, 41, 59, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+.saas-card:hover {
+  border-color: #cbd5e1;
 }
 
-/* Navigation Tabs */
-.nav-tab-btn {
+.saas-card-subtle {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+}
+
+/* Sidebar Navigation Items */
+.sidebar-nav-btn {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.625rem;
+  font-size: 0.8125rem; /* 13px */
+  font-weight: 500;
+  color: #475569;
+  transition: all 0.15s ease;
   position: relative;
-  transition: all 0.2s ease;
 }
 
-.nav-tab-btn.active {
-  color: #38bdf8;
-  background-color: rgba(56, 189, 248, 0.1);
-  border-color: rgba(56, 189, 248, 0.35);
+.sidebar-nav-btn:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
 }
 
-.nav-tab-btn.active::after {
-  content: '';
-  position: absolute;
-  bottom: -2px;
-  left: 20%;
-  right: 20%;
-  height: 2px;
-  background: #38bdf8;
-  border-radius: 9999px;
-  box-shadow: 0 0 8px #38bdf8;
+.sidebar-nav-btn.active {
+  background-color: #eef2ff; /* Indigo 50 */
+  color: #4f46e5; /* Indigo 600 */
+  font-weight: 600;
 }
 
-/* 3D Interactive Flashcard Flip Animation */
+.sidebar-nav-btn.active .nav-icon {
+  color: #4f46e5;
+}
+
+/* 3D Interactive Flashcard Flip Animation (Clean EdTech Style) */
 .flashcard-scene {
   perspective: 1000px;
 }
 
 .flashcard-card {
   width: 100%;
-  min-height: 230px;
+  min-height: 250px;
   position: relative;
-  transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
   transform-style: preserve-3d;
   cursor: pointer;
 }
@@ -98,138 +110,132 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
 }
 
 .flashcard-face-back {
   transform: rotateY(180deg);
+  background: #fcfcfd;
+  border-color: #c7d2fe; /* Light indigo */
 }
 
-/* Agent Swarm Node Pulse & States */
+/* Agent Swarm Node States (Professional & Subtle) */
 .agent-node {
-  transition: all 0.3s ease;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.875rem;
+  transition: all 0.2s ease;
 }
 
 .agent-node.status-thinking {
-  border-color: #38bdf8 !important;
-  box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
-  animation: pulse-node 1.5s infinite;
+  border-color: #6366f1 !important; /* Indigo */
+  background: #fbfbfe;
+  box-shadow: 0 0 0 1px #6366f1;
 }
 
 .agent-node.status-completed {
-  border-color: #10b981 !important;
-  box-shadow: 0 0 14px rgba(16, 185, 129, 0.25);
+  border-color: #10b981 !important; /* Emerald */
+  background: #fcfdfd;
 }
 
 .agent-node.status-error {
   border-color: #ef4444 !important;
-  box-shadow: 0 0 14px rgba(239, 68, 68, 0.3);
+  background: #fef2f2;
 }
 
-@keyframes pulse-node {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.02); box-shadow: 0 0 24px rgba(56, 189, 248, 0.55); }
-  100% { transform: scale(1); }
-}
-
-/* Terminal Log Styling */
+/* Developer & Telemetry Terminal Styling */
 .terminal-stream {
-  background-color: #030712;
-  font-family: 'JetBrains Mono', 'Fira Code', Menlo, Monaco, Consolas, monospace;
+  background-color: #0f172a; /* Slate 900 */
+  color: #e2e8f0;
+  font-family: 'JetBrains Mono', Menlo, Monaco, Consolas, monospace;
+  border-radius: 0.875rem;
 }
 
-/* Subject Badges & Accent Classes */
+/* Subject Badges (Clean Soft Pills) */
 .badge-apush {
-  background-color: rgba(245, 158, 11, 0.15);
-  color: #fbbf24;
-  border: 1px solid rgba(245, 158, 11, 0.3);
+  background-color: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
 }
 .badge-bio {
-  background-color: rgba(16, 185, 129, 0.15);
-  color: #34d399;
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  background-color: #d1fae5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
 }
 .badge-math {
-  background-color: rgba(6, 182, 212, 0.15);
-  color: #22d3ee;
-  border: 1px solid rgba(6, 182, 212, 0.3);
+  background-color: #cffafe;
+  color: #155e75;
+  border: 1px solid #a5f3fc;
 }
 .badge-lit {
-  background-color: rgba(168, 85, 247, 0.15);
-  color: #c084fc;
-  border: 1px solid rgba(168, 85, 247, 0.3);
+  background-color: #ede9fe;
+  color: #5b21b6;
+  border: 1px solid #ddd6fe;
 }
 .badge-chem {
-  background-color: rgba(244, 63, 94, 0.15);
-  color: #fb7185;
-  border: 1px solid rgba(244, 63, 94, 0.3);
+  background-color: #ffe4e6;
+  color: #9f1239;
+  border: 1px solid #fecdd3;
 }
 .badge-general {
-  background-color: rgba(99, 102, 241, 0.15);
-  color: #818cf8;
-  border: 1px solid rgba(99, 102, 241, 0.3);
+  background-color: #e0e7ff;
+  color: #3730a3;
+  border: 1px solid #c7d2fe;
 }
 
-/* Energy Badges */
+/* Cognitive Load Badges */
 .load-High {
-  background: rgba(239, 68, 68, 0.15);
-  color: #f87171;
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
 }
 .load-Medium {
-  background: rgba(245, 158, 11, 0.15);
-  color: #fbbf24;
-  border: 1px solid rgba(245, 158, 11, 0.3);
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
 }
 .load-Low {
-  background: rgba(16, 185, 129, 0.15);
-  color: #34d399;
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
 }
 
-/* Binaural Soundwave Animation */
+/* Binaural Soundwave Dance */
 .sound-bar {
   display: inline-block;
   width: 3px;
-  background-color: #38bdf8;
+  background-color: #4f46e5;
   border-radius: 2px;
   animation: sound-dance 1.2s ease-in-out infinite alternate;
 }
-.sound-bar:nth-child(2) { animation-delay: 0.2s; height: 18px; }
-.sound-bar:nth-child(3) { animation-delay: 0.4s; height: 12px; }
-.sound-bar:nth-child(4) { animation-delay: 0.1s; height: 22px; }
-.sound-bar:nth-child(5) { animation-delay: 0.3s; height: 15px; }
+.sound-bar:nth-child(2) { animation-delay: 0.2s; height: 16px; }
+.sound-bar:nth-child(3) { animation-delay: 0.4s; height: 10px; }
+.sound-bar:nth-child(4) { animation-delay: 0.1s; height: 18px; }
+.sound-bar:nth-child(5) { animation-delay: 0.3s; height: 12px; }
 
 @keyframes sound-dance {
-  0% { transform: scaleY(0.4); opacity: 0.6; }
-  100% { transform: scaleY(1.3); opacity: 1; }
+  0% { transform: scaleY(0.4); opacity: 0.5; }
+  100% { transform: scaleY(1.2); opacity: 1; }
 }
 
 /* Socratic Chat Bubbles */
 .chat-bubble-agent {
-  background: #1e293b;
-  border: 1px solid rgba(56, 189, 248, 0.2);
-  border-left: 3px solid #38bdf8;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 3px solid #4f46e5;
+  color: #1e293b;
 }
 
 .chat-bubble-student {
-  background: #0f172a;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-/* Evaluator Swarm Monitor Drawer Animation */
-.swarm-monitor-panel {
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
-}
-
-.swarm-monitor-panel.is-open {
-  transform: translateY(0);
-  opacity: 1;
-}
-
-/* Focus vs Break Mode Pills */
-.pomodoro-mode-btn.active {
-  background-color: #9333ea;
+  background: #4f46e5;
   color: #ffffff;
-  font-weight: 700;
-  box-shadow: 0 0 10px rgba(147, 51, 234, 0.4);
+}
+
+/* Pomodoro Mode Pills */
+.pomodoro-mode-btn.active {
+  background-color: #4f46e5;
+  color: #ffffff;
+  font-weight: 600;
 }

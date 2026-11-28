@@ -1,10 +1,14 @@
 /**
- * ScholarFlow AI - Reactive Application Controller (MVP Final)
- * Coordinations:
- * - 5 Main Student Views: Dashboard, Assignments, Study Planner, Study Hall, Daily Standup
- * - Evaluator Swarm Monitor: 4 Specialized Agents & Transparent Telemetry Stream
- * - Pomodoro Focus Sprint (25m) & Short Break (5m) + Web Audio Pink Noise
- * - Single-Award XP Gamification & LocalStorage State
+ * ScholarFlow AI - Clean & Professional SaaS Dashboard Controller
+ * Functional Capabilities:
+ * - 6 Main Views: Dashboard, Assignments, Study Planner, Study Hall, Daily Standup, Swarm Monitor
+ * - Clean Sidebar Navigation (Desktop + Mobile)
+ * - 4 AP Presets (APUSH, Bio, Calc, Lit)
+ * - Extracurricular Planner & 10:30 PM Bedtime Hard Stop Enforcement
+ * - 3D Active Recall Flashcards & Diagnostic Quizzes with Explanations
+ * - Socratic Unstuck Assistant (Academic Integrity Guardrail)
+ * - 25m Focus / 5m Break Pomodoro Studio & Web Audio Pink Noise
+ * - Single-Award XP Rule (+30 XP subtask, +100 XP assignment)
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -14,22 +18,27 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentView = 'dashboard';
   let currentFlashcardIndex = 0;
   let currentQuizIndex = 0;
-  let currentSelectedAssignmentId = 'asg-apush-101'; // Default to first preset
+  let currentSelectedAssignmentId = 'asg-apush-101'; // Default first AP preset
 
   // Pomodoro State (Focus = 25m, Break = 5m)
-  let pomodoroMode = 'focus'; // 'focus' | 'break'
+  let pomodoroMode = 'focus';
   let pomodoroTimeLeft = 25 * 60;
   let pomodoroInterval = null;
   let isPomodoroRunning = false;
 
   // DOM Elements Cache
-  const streakDisplay = document.getElementById('streak-display');
-  const levelDisplay = document.getElementById('level-display');
-  const xpNumbers = document.getElementById('xp-numbers');
-  const xpBar = document.getElementById('xp-bar');
-  const headerBedtimeStatus = document.getElementById('header-bedtime-status');
-  const navAssignmentsCount = document.getElementById('nav-assignments-count');
-  const assignmentsCountBadge = document.getElementById('assignments-count-badge');
+  const sidebarStreak = document.getElementById('sidebar-streak');
+  const sidebarLevel = document.getElementById('sidebar-level');
+  const sidebarXpText = document.getElementById('sidebar-xp-text');
+  const sidebarXpBar = document.getElementById('sidebar-xp-bar');
+  const sidebarBedtime = document.getElementById('sidebar-bedtime');
+  const sidebarAsgCount = document.getElementById('sidebar-asg-count');
+  const mobileStreakDisplay = document.getElementById('mobile-streak-display');
+  const topBedtimeStatus = document.getElementById('top-bedtime-status');
+  const topEngineBadge = document.getElementById('top-engine-badge');
+  const pageBreadcrumb = document.getElementById('page-breadcrumb');
+  const currentDateDisplay = document.getElementById('current-date-display');
+  const dashDateStr = document.getElementById('dash-date-str');
   const monitorEngineLabel = document.getElementById('monitor-engine-label');
 
   // Swarm Pipeline Nodes
@@ -42,25 +51,49 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const telemetryFeed = document.getElementById('telemetry-stream-feed');
   const btnClearTelemetry = document.getElementById('btn-clear-telemetry');
-  const swarmMonitorOverlay = document.getElementById('swarm-monitor-overlay');
-  const btnOpenSwarmMonitor = document.getElementById('btn-open-swarm-monitor');
-  const btnCloseSwarmMonitor = document.getElementById('btn-close-swarm-monitor');
-  const btnCloseSwarmMonitorBottom = document.getElementById('btn-close-swarm-monitor-bottom');
+
+  // Mobile sidebar toggle
+  const mainSidebar = document.getElementById('main-sidebar');
+  const btnToggleMobileSidebar = document.getElementById('btn-toggle-mobile-sidebar');
+
+  if (btnToggleMobileSidebar && mainSidebar) {
+    btnToggleMobileSidebar.addEventListener('click', () => {
+      mainSidebar.classList.toggle('hidden');
+      mainSidebar.classList.toggle('fixed');
+      mainSidebar.classList.toggle('inset-0');
+      mainSidebar.classList.toggle('z-50');
+    });
+  }
 
   // =========================================================================
-  // VIEW SWITCHER & NAVIGATION (5 AREAS)
+  // VIEW SWITCHER & NAVIGATION (6 CLEAN SECTIONS)
   // =========================================================================
+  const viewTitles = {
+    dashboard: 'Dashboard',
+    assignments: 'Assignments & Deconstruction',
+    planner: 'Study Planner & Bedtime Defense',
+    studyhall: 'Study Hall & Active Recall',
+    standup: 'Daily Standup & Focus Studio',
+    swarm: 'Swarm Monitor & Telemetry'
+  };
+
   function switchView(viewName) {
     currentView = viewName;
 
-    // Update Tab Navigation Buttons
-    document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+    // Update Sidebar Navigation Buttons
+    document.querySelectorAll('.sidebar-nav-btn').forEach(btn => {
       if (btn.getAttribute('data-view') === viewName) {
         btn.classList.add('active');
       } else {
         btn.classList.remove('active');
       }
     });
+
+    // Hide mobile sidebar if open
+    if (mainSidebar && mainSidebar.classList.contains('fixed')) {
+      mainSidebar.classList.add('hidden');
+      mainSidebar.classList.remove('fixed', 'inset-0', 'z-50');
+    }
 
     // Show selected view section, hide others
     document.querySelectorAll('.app-view').forEach(viewEl => {
@@ -71,19 +104,24 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
 
+    if (pageBreadcrumb) {
+      pageBreadcrumb.textContent = viewTitles[viewName] || 'Dashboard';
+    }
+
     // Render view-specific data
     if (viewName === 'dashboard') renderDashboard();
     else if (viewName === 'assignments') renderAssignmentsView();
     else if (viewName === 'planner') renderPlannerView();
     else if (viewName === 'studyhall') renderStudyHallView();
     else if (viewName === 'standup') renderStandupView();
+    else if (viewName === 'swarm') renderSwarmView();
 
     lucide.createIcons();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  // Bind tab click events
-  document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+  // Bind sidebar nav click events
+  document.querySelectorAll('.sidebar-nav-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const target = btn.getAttribute('data-view');
       if (target) switchView(target);
@@ -98,27 +136,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Swarm Monitor Modal Open/Close
-  btnOpenSwarmMonitor.addEventListener('click', () => {
-    const profile = window.scholarStorage.getProfile();
-    monitorEngineLabel.textContent = profile.geminiApiKey
-      ? 'Engine: Google Gemini 2.5 Flash Live API'
-      : 'Engine: Local Heuristic Knowledge Base (Deterministic High-School Domain Rules)';
-    swarmMonitorOverlay.classList.remove('hidden');
-    swarmMonitorOverlay.classList.add('flex');
-    telemetryFeed.scrollTop = telemetryFeed.scrollHeight;
-    lucide.createIcons();
-  });
-
-  [btnCloseSwarmMonitor, btnCloseSwarmMonitorBottom].forEach(btn => {
-    if (btn) {
-      btn.addEventListener('click', () => {
-        swarmMonitorOverlay.classList.add('hidden');
-        swarmMonitorOverlay.classList.remove('flex');
-      });
-    }
-  });
-
   // =========================================================================
   // GAMIFICATION & HEADER SYNC
   // =========================================================================
@@ -126,18 +143,37 @@ document.addEventListener('DOMContentLoaded', () => {
     const profile = window.scholarStorage.getProfile();
     const assignments = window.scholarStorage.getAssignments();
 
-    streakDisplay.textContent = `${profile.streakDays}-Day Streak`;
-    levelDisplay.textContent = `Level ${profile.level} Scholar`;
-    xpNumbers.textContent = `${profile.currentXP} / ${profile.targetXP} XP`;
+    const streakText = `${profile.streakDays}-Day Streak`;
+    if (sidebarStreak) sidebarStreak.textContent = streakText;
+    if (mobileStreakDisplay) mobileStreakDisplay.textContent = `${profile.streakDays}d`;
+
+    if (sidebarLevel) sidebarLevel.textContent = `Level ${profile.level} Scholar`;
+    if (sidebarXpText) sidebarXpText.textContent = `${profile.currentXP}/${profile.targetXP} XP`;
     const pct = Math.min(100, Math.round((profile.currentXP / profile.targetXP) * 100));
-    xpBar.style.width = `${pct}%`;
+    if (sidebarXpBar) sidebarXpBar.style.width = `${pct}%`;
 
     const formattedBedtime = format12Hour(profile.targetBedtime);
-    headerBedtimeStatus.textContent = `Bedtime: ${formattedBedtime} Hard Stop`;
+    if (sidebarBedtime) sidebarBedtime.textContent = formattedBedtime;
+    if (topBedtimeStatus) topBedtimeStatus.textContent = `Bedtime: ${formattedBedtime} Hard Stop`;
+
+    const isLiveGemini = !!profile.geminiApiKey;
+    if (topEngineBadge) {
+      topEngineBadge.textContent = isLiveGemini ? 'Engine: Gemini 2.5 Flash' : 'Engine: Local Heuristic';
+    }
+    if (monitorEngineLabel) {
+      monitorEngineLabel.textContent = isLiveGemini
+        ? 'Engine: Google Gemini 2.5 Flash Live API'
+        : 'Engine: Local Heuristic Knowledge Base (Deterministic High-School Domain Rules)';
+    }
 
     const activeCount = assignments.filter(a => a.status !== 'completed').length;
-    navAssignmentsCount.textContent = activeCount;
-    if (assignmentsCountBadge) assignmentsCountBadge.textContent = `${assignments.length} Coursework Items`;
+    if (sidebarAsgCount) sidebarAsgCount.textContent = activeCount;
+
+    // Date display
+    const now = new Date();
+    const dateFormatted = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+    if (currentDateDisplay) currentDateDisplay.textContent = dateFormatted;
+    if (dashDateStr) dashDateStr.textContent = now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
   }
 
   function format12Hour(timeStr) {
@@ -161,24 +197,24 @@ document.addEventListener('DOMContentLoaded', () => {
       if (event.status === 'thinking') {
         node.classList.add('status-thinking');
         badge.textContent = 'THINKING';
-        badge.className = 'node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-cyan-950 text-cyan-400 border border-cyan-700 animate-pulse';
+        badge.className = 'node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 animate-pulse';
       } else if (event.status === 'completed') {
         node.classList.add('status-completed');
         badge.textContent = 'DONE';
-        badge.className = 'node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-700';
+        badge.className = 'node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200';
       } else if (event.status === 'error') {
         node.classList.add('status-error');
         badge.textContent = 'ERROR';
-        badge.className = 'node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-red-950 text-red-400 border border-red-700';
+        badge.className = 'node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200';
       } else {
         badge.textContent = 'IDLE';
-        badge.className = 'node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700';
+        badge.className = 'node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200';
       }
     }
 
     // 2. Append Honest Telemetry Log Entry
     const entry = document.createElement('div');
-    entry.className = 'flex flex-wrap items-start gap-1 py-1 border-b border-slate-900/60 font-mono text-[11px] leading-tight';
+    entry.className = 'flex flex-wrap items-start gap-1 py-1 border-b border-slate-800/80 font-mono text-[11px] leading-tight';
 
     const timeSpan = `<span class="text-slate-500 shrink-0">[${event.timestamp || new Date().toLocaleTimeString()}]</span>`;
     let agentBadge = '';
@@ -189,9 +225,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const engineTag = `<span class="text-slate-500 text-[10px]">[${event.engineType || 'Local Heuristic'}]</span>`;
 
-    const statusBadge = event.status === 'thinking' ? '<span class="text-cyan-300">⚙ THINK</span>' :
+    const statusBadge = event.status === 'thinking' ? '<span class="text-indigo-400">⚙ THINK</span>' :
                         event.status === 'completed' ? `<span class="text-emerald-400">✓ DONE (${event.latencyMs}ms)</span>` :
-                        event.status === 'error' ? '<span class="text-red-400">✖ ERROR</span>' :
+                        event.status === 'error' ? '<span class="text-rose-400">✖ ERROR</span>' :
                         '<span class="text-slate-400">• IDLE</span>';
 
     entry.innerHTML = `${timeSpan} ${agentBadge} ${engineTag} ${statusBadge} <span class="text-slate-200">${escapeHtml(event.thoughtSnippet)}</span>`;
@@ -203,22 +239,28 @@ document.addEventListener('DOMContentLoaded', () => {
       entry.appendChild(summaryDiv);
     }
 
-    telemetryFeed.appendChild(entry);
-    telemetryFeed.scrollTop = telemetryFeed.scrollHeight;
+    if (telemetryFeed) {
+      telemetryFeed.appendChild(entry);
+      telemetryFeed.scrollTop = telemetryFeed.scrollHeight;
+    }
   });
 
-  btnClearTelemetry.addEventListener('click', () => {
-    window.scholarStorage.clearTelemetry();
-    telemetryFeed.innerHTML = '<div class="text-slate-500 italic">[Logs Cleared] Swarm ready for incoming tasks.</div>';
-  });
+  if (btnClearTelemetry) {
+    btnClearTelemetry.addEventListener('click', () => {
+      window.scholarStorage.clearTelemetry();
+      if (telemetryFeed) {
+        telemetryFeed.innerHTML = '<div class="text-slate-500 italic">[Logs Cleared] Swarm ready for incoming tasks.</div>';
+      }
+    });
+  }
 
   // Load existing telemetry logs on startup
   const initialLogs = window.scholarStorage.getTelemetry();
-  if (initialLogs.length > 0) {
+  if (initialLogs.length > 0 && telemetryFeed) {
     telemetryFeed.innerHTML = '';
     initialLogs.slice(0, 20).reverse().forEach(log => {
       const entry = document.createElement('div');
-      entry.className = 'flex flex-wrap items-start gap-1 py-1 border-b border-slate-900/60 font-mono text-[11px] leading-tight';
+      entry.className = 'flex flex-wrap items-start gap-1 py-1 border-b border-slate-800/80 font-mono text-[11px] leading-tight';
       entry.innerHTML = `<span class="text-slate-500 shrink-0">[${log.timestamp}]</span> <span class="text-cyan-400 font-semibold">[${log.agentId}]</span> <span class="text-slate-200">${escapeHtml(log.thoughtSnippet)}</span>`;
       telemetryFeed.appendChild(entry);
     });
@@ -233,80 +275,90 @@ document.addEventListener('DOMContentLoaded', () => {
     const assignments = window.scholarStorage.getAssignments();
     const standup = window.scholarSwarm.runStandupCoach();
 
-    document.getElementById('dash-streak').textContent = `${profile.streakDays} Days Active`;
-    document.getElementById('dash-tonight-min').textContent = `${standup.totalTonightMinutes} Mins`;
-    document.getElementById('dash-tonight-wrap').textContent = `Est. Wrap: ${standup.wrapUpTime}`;
-    document.getElementById('dash-active-asg').textContent = `${assignments.length} Coursework Items`;
-    document.getElementById('dash-bedtime').textContent = format12Hour(profile.targetBedtime);
+    const dashStreak = document.getElementById('dash-streak');
+    const dashTonightMin = document.getElementById('dash-tonight-min');
+    const dashTonightWrap = document.getElementById('dash-tonight-wrap');
+    const dashActiveAsg = document.getElementById('dash-active-asg');
+    const dashBedtime = document.getElementById('dash-bedtime');
 
-    // Tonight's Priority List on Dashboard
+    if (dashStreak) dashStreak.textContent = `${profile.streakDays} Days Active`;
+    if (dashTonightMin) dashTonightMin.textContent = `${standup.totalTonightMinutes} Mins`;
+    if (dashTonightWrap) dashTonightWrap.textContent = `Est. Wrap: ${standup.wrapUpTime}`;
+    if (dashActiveAsg) dashActiveAsg.textContent = `${assignments.length} Courses`;
+    if (dashBedtime) dashBedtime.textContent = format12Hour(profile.targetBedtime);
+
+    // Priorities list
     const priorityListEl = document.getElementById('dashboard-priority-list');
-    priorityListEl.innerHTML = '';
-
-    if (standup.tonightTasks.length === 0) {
-      priorityListEl.innerHTML = `
-        <div class="text-center py-6 text-slate-500 text-xs">
-          <i data-lucide="check-circle" class="w-8 h-8 text-emerald-500 mx-auto mb-2 opacity-60"></i>
-          All scheduled micro-tasks for tonight are completed! Sleep well and recharge.
-        </div>`;
-    } else {
-      standup.tonightTasks.forEach(task => {
-        const item = document.createElement('div');
-        item.className = 'flex items-center justify-between p-3 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 transition';
-        item.innerHTML = `
-          <div class="flex items-center space-x-3 flex-1 min-w-0 pr-2">
-            <button class="btn-check-task w-5 h-5 rounded-md border border-slate-600 hover:border-emerald-400 flex items-center justify-center transition shrink-0 ${task.completed ? 'bg-emerald-500 border-emerald-500 text-white' : 'text-transparent'}"
-              data-asg="${task.assignmentId}" data-task="${task.id}">
-              <i data-lucide="check" class="w-3.5 h-3.5"></i>
-            </button>
-            <div class="min-w-0">
-              <div class="flex items-center space-x-1.5 mb-0.5">
-                <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded badge-${task.subject}">${task.subject}</span>
-                <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded load-${task.cognitiveLoad}">${task.cognitiveLoad}</span>
-                <span class="text-[10px] text-slate-400 font-mono">${task.durationMinutes}m • ${task.scheduledSlot || 'Tonight'}</span>
+    if (priorityListEl) {
+      priorityListEl.innerHTML = '';
+      if (standup.tonightTasks.length === 0) {
+        priorityListEl.innerHTML = `
+          <div class="text-center py-6 text-slate-500 text-xs">
+            <i data-lucide="check-circle" class="w-8 h-8 text-emerald-500 mx-auto mb-2 opacity-70"></i>
+            All scheduled micro-tasks for tonight are completed! Sleep well and recharge.
+          </div>`;
+      } else {
+        standup.tonightTasks.forEach(task => {
+          const item = document.createElement('div');
+          item.className = 'saas-card p-3 flex items-center justify-between hover:border-slate-300 transition';
+          item.innerHTML = `
+            <div class="flex items-center space-x-3 flex-1 min-w-0 pr-2">
+              <button class="btn-check-task w-5 h-5 rounded-md border border-slate-300 hover:border-indigo-600 flex items-center justify-center transition shrink-0 ${task.completed ? 'bg-indigo-600 border-indigo-600 text-white' : 'text-transparent'}"
+                data-asg="${task.assignmentId}" data-task="${task.id}">
+                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+              </button>
+              <div class="min-w-0">
+                <div class="flex items-center space-x-1.5 mb-0.5">
+                  <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded badge-${task.subject}">${task.subject}</span>
+                  <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded load-${task.cognitiveLoad}">${task.cognitiveLoad}</span>
+                  <span class="text-[10px] text-slate-400 font-mono">${task.durationMinutes}m • ${task.scheduledSlot || 'Tonight'}</span>
+                </div>
+                <h4 class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(task.title)}</h4>
               </div>
-              <h4 class="text-xs font-semibold text-slate-200 truncate">${escapeHtml(task.title)}</h4>
             </div>
+            <button class="btn-start-focus-task p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition shrink-0" title="Start Focus Sprint on this task">
+              <i data-lucide="timer" class="w-4 h-4"></i>
+            </button>
+          `;
+          priorityListEl.appendChild(item);
+        });
+      }
+      bindTaskCheckButtons(priorityListEl);
+      bindStartFocusButtons(priorityListEl);
+    }
+
+    // Assignments summary list
+    const summaryListEl = document.getElementById('dashboard-assignments-summary');
+    if (summaryListEl) {
+      summaryListEl.innerHTML = '';
+      assignments.slice(0, 4).forEach(asg => {
+        const completedTasks = (asg.subtasks || []).filter(t => t.completed).length;
+        const totalTasks = (asg.subtasks || []).length;
+        const pct = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+
+        const card = document.createElement('div');
+        card.className = 'p-3 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-300 transition cursor-pointer';
+        card.innerHTML = `
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <div class="flex items-center space-x-1.5 truncate">
+              <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded badge-${asg.subject}">${asg.subject}</span>
+              <span class="font-semibold text-slate-800 truncate">${escapeHtml(asg.title)}</span>
+            </div>
+            <span class="text-[10px] font-mono text-slate-500 shrink-0 ml-2">${completedTasks}/${totalTasks}</span>
           </div>
-          <button class="btn-start-focus-task p-1.5 rounded-lg bg-slate-800 hover:bg-purple-600/30 text-slate-400 hover:text-purple-300 transition shrink-0" title="Start Focus Sprint on this task">
-            <i data-lucide="timer" class="w-4 h-4"></i>
-          </button>
-        </div>`;
-        priorityListEl.appendChild(item);
+          <div class="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+            <div class="bg-indigo-600 h-1.5 rounded-full" style="width: ${pct}%"></div>
+          </div>
+        `;
+        card.addEventListener('click', () => {
+          currentSelectedAssignmentId = asg.id;
+          switchView('assignments');
+        });
+        summaryListEl.appendChild(card);
       });
     }
 
-    // Assignments summary cards
-    const summaryListEl = document.getElementById('dashboard-assignments-summary');
-    summaryListEl.innerHTML = '';
-    assignments.slice(0, 4).forEach(asg => {
-      const completedTasks = (asg.subtasks || []).filter(t => t.completed).length;
-      const totalTasks = (asg.subtasks || []).length;
-      const pct = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
-
-      const card = document.createElement('div');
-      card.className = 'p-3 rounded-xl bg-slate-900/80 border border-slate-800 hover:border-slate-700 transition cursor-pointer';
-      card.innerHTML = `
-        <div class="flex items-center justify-between text-xs mb-1">
-          <div class="flex items-center space-x-1.5 truncate">
-            <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded badge-${asg.subject}">${asg.subject}</span>
-            <span class="font-bold text-slate-200 truncate">${escapeHtml(asg.title)}</span>
-          </div>
-          <span class="text-[10px] font-mono text-cyan-400 shrink-0 ml-2">${completedTasks}/${totalTasks}</span>
-        </div>
-        <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
-          <div class="bg-cyan-500 h-1.5 rounded-full" style="width: ${pct}%"></div>
-        </div>
-      `;
-      card.addEventListener('click', () => {
-        currentSelectedAssignmentId = asg.id;
-        switchView('assignments');
-      });
-      summaryListEl.appendChild(card);
-    });
-
-    bindTaskCheckButtons(priorityListEl);
-    bindStartFocusButtons(priorityListEl);
+    lucide.createIcons();
   }
 
   // =========================================================================
@@ -361,80 +413,92 @@ document.addEventListener('DOMContentLoaded', () => {
   const ingestAlert = document.getElementById('ingest-status-alert');
 
   function updateWordCount() {
+    if (!promptInput) return;
     const text = promptInput.value.trim();
     const count = text ? text.split(/\s+/).length : 0;
-    wordCountDisplay.textContent = `${count} words ${count < 10 ? '(min 10 required)' : '✓ Valid Scope'}`;
-    wordCountDisplay.className = count >= 10 ? 'text-[10px] text-emerald-400 font-medium' : 'text-[10px] text-slate-400';
+    if (wordCountDisplay) {
+      wordCountDisplay.textContent = `${count} words ${count < 10 ? '(min 10 required)' : '✓ Valid Scope'}`;
+      wordCountDisplay.className = count >= 10 ? 'text-[10px] text-emerald-700 font-semibold' : 'text-[10px] text-slate-400';
+    }
   }
 
-  promptInput.addEventListener('input', updateWordCount);
+  if (promptInput) {
+    promptInput.addEventListener('input', updateWordCount);
+  }
 
-  // Set default due date to 3 days from now
   const defaultDue = new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0];
-  document.getElementById('input-duedate').value = defaultDue;
+  const inputDueDate = document.getElementById('input-duedate');
+  if (inputDueDate) inputDueDate.value = defaultDue;
 
   const formIngest = document.getElementById('form-ingest');
   const btnSubmitSwarm = document.getElementById('btn-submit-swarm');
 
-  formIngest.addEventListener('submit', async (e) => {
-    e.preventDefault();
+  if (formIngest) {
+    formIngest.addEventListener('submit', async (e) => {
+      e.preventDefault();
 
-    const title = document.getElementById('input-title').value.trim();
-    const subject = document.getElementById('select-subject').value;
-    const dueDate = document.getElementById('input-duedate').value;
-    const rawPrompt = promptInput.value.trim();
+      const title = document.getElementById('input-title').value.trim();
+      const subject = document.getElementById('select-subject').value;
+      const dueDate = document.getElementById('input-duedate').value;
+      const rawPrompt = promptInput.value.trim();
 
-    const wordCount = rawPrompt.split(/\s+/).length;
-    if (wordCount < 10) {
-      ingestAlert.className = 'p-3 rounded-xl border bg-red-950/40 border-red-500/40 text-red-300 text-xs block';
-      ingestAlert.innerHTML = '⚠️ <strong>FR-1 Requirement:</strong> Assignment prompt must contain at least 10 words for accurate cognitive load deconstruction.';
-      return;
-    }
+      const wordCount = rawPrompt.split(/\s+/).length;
+      if (wordCount < 10) {
+        ingestAlert.className = 'p-3 rounded-lg border bg-rose-50 border-rose-200 text-rose-800 text-xs block';
+        ingestAlert.innerHTML = '⚠️ <strong>FR-1 Requirement:</strong> Prompt must contain at least 10 words for accurate cognitive load deconstruction.';
+        return;
+      }
 
-    btnSubmitSwarm.disabled = true;
-    btnSubmitSwarm.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin"></i><span>4-Agent Swarm Deconstructing...</span>`;
-    ingestAlert.className = 'p-3 rounded-xl border bg-cyan-950/40 border-cyan-500/40 text-cyan-300 text-xs block';
-    ingestAlert.innerHTML = '⚙️ <strong>Swarm Pipeline Active:</strong> Task Architect analyzing cognitive demands -> Temporal Strategist scheduling around extracurriculars -> Concept Coach synthesizing active recall...';
-    lucide.createIcons();
-
-    try {
-      const result = await window.scholarSwarm.processAssignment({
-        title,
-        subject,
-        dueDate,
-        rawPrompt
-      });
-
-      // Clear input form
-      formIngest.reset();
-      document.getElementById('input-duedate').value = defaultDue;
-      updateWordCount();
-
-      ingestAlert.className = 'p-3 rounded-xl border bg-emerald-950/40 border-emerald-500/40 text-emerald-300 text-xs block';
-      ingestAlert.innerHTML = `✓ <strong>Success:</strong> Deconstructed "${escapeHtml(result.assignment.title)}" into ${result.assignment.subtasks.length} sequenced micro-tasks (${result.assignment.totalEstimatedMinutes}m total). Scheduled cleanly before bedtime!`;
-
-      currentSelectedAssignmentId = result.assignment.id;
-      syncGamification();
-      renderAssignmentsView();
-
-    } catch (err) {
-      ingestAlert.className = 'p-3 rounded-xl border bg-red-950/40 border-red-500/40 text-red-300 text-xs block';
-      ingestAlert.innerHTML = `⚠️ <strong>Error during swarm execution:</strong> ${escapeHtml(err.message)}`;
-    } finally {
-      btnSubmitSwarm.disabled = false;
-      btnSubmitSwarm.innerHTML = `<i data-lucide="play" class="w-4 h-4 fill-white"></i><span>Deconstruct with 4-Agent Swarm</span>`;
+      btnSubmitSwarm.disabled = true;
+      btnSubmitSwarm.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin"></i><span>4-Agent Swarm Deconstructing...</span>`;
+      ingestAlert.className = 'p-3 rounded-lg border bg-indigo-50 border-indigo-100 text-indigo-900 text-xs block';
+      ingestAlert.innerHTML = '⚙️ <strong>Swarm Pipeline Active:</strong> Task Architect analyzing demands -> Temporal Strategist scheduling around extracurriculars -> Concept Coach synthesizing recall assets...';
       lucide.createIcons();
-    }
-  });
+
+      try {
+        const result = await window.scholarSwarm.processAssignment({
+          title,
+          subject,
+          dueDate,
+          rawPrompt
+        });
+
+        formIngest.reset();
+        document.getElementById('input-duedate').value = defaultDue;
+        updateWordCount();
+
+        ingestAlert.className = 'p-3 rounded-lg border bg-emerald-50 border-emerald-200 text-emerald-800 text-xs block';
+        ingestAlert.innerHTML = `✓ <strong>Success:</strong> Deconstructed "${escapeHtml(result.assignment.title)}" into ${result.assignment.subtasks.length} sequenced micro-tasks (${result.assignment.totalEstimatedMinutes}m total). All scheduled before bedtime!`;
+
+        currentSelectedAssignmentId = result.assignment.id;
+        syncGamification();
+        renderAssignmentsView();
+
+      } catch (err) {
+        ingestAlert.className = 'p-3 rounded-lg border bg-rose-50 border-rose-200 text-rose-800 text-xs block';
+        ingestAlert.innerHTML = `⚠️ <strong>Error during swarm execution:</strong> ${escapeHtml(err.message)}`;
+      } finally {
+        btnSubmitSwarm.disabled = false;
+        btnSubmitSwarm.innerHTML = `<i data-lucide="play" class="w-4 h-4 fill-white"></i><span>Deconstruct into Micro-Tasks with Swarm</span>`;
+        lucide.createIcons();
+      }
+    });
+  }
 
   function renderAssignmentsView() {
     const listEl = document.getElementById('assignments-accordion-list');
+    const assignmentsCountBadge = document.getElementById('assignments-count-badge');
     const assignments = window.scholarStorage.getAssignments();
 
+    if (assignmentsCountBadge) {
+      assignmentsCountBadge.textContent = `${assignments.length} Coursework Items`;
+    }
+
+    if (!listEl) return;
     listEl.innerHTML = '';
 
     if (assignments.length === 0) {
-      listEl.innerHTML = `<div class="text-center py-8 text-slate-500 text-xs">No active assignments. Choose an AP preset above to test!</div>`;
+      listEl.innerHTML = `<div class="text-center py-8 text-slate-500 text-xs">No active assignments. Choose a demonstration preset above to test!</div>`;
       return;
     }
 
@@ -445,47 +509,46 @@ document.addEventListener('DOMContentLoaded', () => {
       const pct = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
 
       const card = document.createElement('div');
-      card.className = `rounded-2xl p-5 bg-slate-900/90 border transition ${isSelected ? 'border-cyan-500/60 shadow-lg shadow-cyan-950/30' : 'border-slate-800'}`;
+      card.className = `saas-card p-5 transition ${isSelected ? 'ring-2 ring-indigo-500/20 border-indigo-400' : ''}`;
 
       let pitfallsHtml = '';
       if (asg.pitfalls && asg.pitfalls.length > 0) {
         pitfallsHtml = `
-          <div class="mt-3.5 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs space-y-1.5">
-            <div class="flex items-center space-x-1.5 text-amber-400 font-bold text-[11px]">
-              <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
+          <div class="mt-3.5 p-3.5 rounded-lg bg-amber-50/80 border border-amber-200 text-xs space-y-1.5">
+            <div class="flex items-center space-x-1.5 text-amber-800 font-bold text-[11px]">
+              <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-600"></i>
               <span>Pedagogical Pitfalls & Traps to Avoid (Task Architect)</span>
             </div>
             ${asg.pitfalls.map(p => `
-              <div class="text-[11px] text-slate-300">
-                <span class="text-amber-300 font-semibold">• Trap:</span> ${escapeHtml(p.trap)}
-                <div class="text-slate-400 pl-3">↳ <em>Mitigation:</em> ${escapeHtml(p.mitigation)}</div>
+              <div class="text-[11px] text-slate-800">
+                <span class="text-amber-800 font-semibold">• Trap:</span> ${escapeHtml(p.trap)}
+                <div class="text-slate-600 pl-3">↳ <em>Mitigation:</em> ${escapeHtml(p.mitigation)}</div>
               </div>
             `).join('')}
           </div>
         `;
       }
 
-      // Subtasks List inside Assignment
       let subtasksHtml = '';
       if (asg.subtasks && asg.subtasks.length > 0) {
         subtasksHtml = `
           <div class="mt-3.5 space-y-2">
-            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Sequenced Micro-Tasks (15–35 Mins Each)</h4>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Sequenced Micro-Tasks (15–35 Mins Each)</h4>
             <div class="space-y-1.5">
               ${asg.subtasks.map(t => `
-                <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/80 border border-slate-800/80 text-xs">
+                <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs">
                   <div class="flex items-center space-x-3 flex-1 min-w-0 pr-2">
-                    <button class="btn-check-task w-5 h-5 rounded-md border border-slate-600 hover:border-emerald-400 flex items-center justify-center transition shrink-0 ${t.completed ? 'bg-emerald-500 border-emerald-500 text-white' : 'text-transparent'}"
+                    <button class="btn-check-task w-5 h-5 rounded-md border border-slate-300 hover:border-indigo-600 flex items-center justify-center transition shrink-0 ${t.completed ? 'bg-indigo-600 border-indigo-600 text-white' : 'text-transparent'}"
                       data-asg="${asg.id}" data-task="${t.id}">
                       <i data-lucide="check" class="w-3.5 h-3.5"></i>
                     </button>
                     <div class="min-w-0">
                       <div class="flex items-center space-x-1.5 mb-0.5">
-                        <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded load-${t.cognitiveLoad}">${t.cognitiveLoad} Energy</span>
+                        <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded load-${t.cognitiveLoad}">${t.cognitiveLoad}</span>
                         <span class="text-[10px] text-slate-400 font-mono">${t.durationMinutes}m • Slot: ${t.scheduledSlot || t.scheduledDate}</span>
                       </div>
-                      <div class="font-semibold text-slate-200 truncate ${t.completed ? 'line-through text-slate-500' : ''}">${escapeHtml(t.title)}</div>
-                      <p class="text-[10px] text-slate-400 truncate">${escapeHtml(t.description)}</p>
+                      <div class="font-semibold text-slate-800 truncate ${t.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</div>
+                      <p class="text-[11px] text-slate-500 truncate">${escapeHtml(t.description)}</p>
                     </div>
                   </div>
                 </div>
@@ -500,36 +563,35 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="space-y-1 flex-1 pr-3">
             <div class="flex items-center space-x-2">
               <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded badge-${asg.subject}">${asg.subject}</span>
-              <h3 class="text-sm font-bold text-slate-100">${escapeHtml(asg.title)}</h3>
-              ${asg.status === 'completed' ? '<span class="text-[10px] bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded font-bold">COMPLETED (+100 XP)</span>' : ''}
+              <h3 class="text-sm font-bold text-slate-900">${escapeHtml(asg.title)}</h3>
+              ${asg.status === 'completed' ? '<span class="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold">COMPLETED (+100 XP)</span>' : ''}
             </div>
-            <p class="text-xs text-slate-400 line-clamp-1">${escapeHtml(asg.rawPrompt)}</p>
+            <p class="text-xs text-slate-500 line-clamp-1">${escapeHtml(asg.rawPrompt)}</p>
           </div>
           <div class="text-right shrink-0">
-            <span class="text-xs font-mono font-bold text-cyan-400">${completedTasks}/${totalTasks} Done</span>
-            <div class="text-[10px] text-slate-500">Due: ${asg.dueDate}</div>
+            <span class="text-xs font-mono font-bold text-indigo-600">${completedTasks}/${totalTasks} Tasks</span>
+            <div class="text-[10px] text-slate-400">Due: ${asg.dueDate}</div>
           </div>
         </div>
 
-        <div class="w-full bg-slate-800 rounded-full h-1.5 my-3 overflow-hidden">
-          <div class="bg-cyan-500 h-1.5 rounded-full transition-all" style="width: ${pct}%"></div>
+        <div class="w-full bg-slate-100 rounded-full h-1.5 my-3 overflow-hidden">
+          <div class="bg-indigo-600 h-1.5 rounded-full transition-all" style="width: ${pct}%"></div>
         </div>
 
         ${subtasksHtml}
         ${pitfallsHtml}
 
-        <div class="flex items-center justify-between pt-3 mt-3 border-t border-slate-800/80 text-xs">
-          <button class="btn-select-for-study text-cyan-400 hover:text-cyan-300 font-semibold text-xs flex items-center space-x-1.5 transition" data-id="${asg.id}">
+        <div class="flex items-center justify-between pt-3 mt-3 border-t border-slate-100 text-xs">
+          <button class="btn-select-for-study text-indigo-600 hover:text-indigo-700 font-semibold text-xs flex items-center space-x-1.5 transition" data-id="${asg.id}">
             <i data-lucide="brain-circuit" class="w-4 h-4"></i>
             <span>Practice Active Recall in Study Hall &rarr;</span>
           </button>
-          <button class="btn-delete-asg text-slate-500 hover:text-red-400 transition text-xs" data-id="${asg.id}">
+          <button class="btn-delete-asg text-slate-400 hover:text-rose-600 transition text-xs" data-id="${asg.id}">
             Delete Assignment
           </button>
         </div>
       `;
 
-      // Event handlers for this card
       card.querySelector('.btn-select-for-study').addEventListener('click', () => {
         currentSelectedAssignmentId = asg.id;
         currentFlashcardIndex = 0;
@@ -560,138 +622,147 @@ document.addEventListener('DOMContentLoaded', () => {
   const formAddEc = document.getElementById('form-add-ec');
   const btnEditBedtimePlanner = document.getElementById('btn-edit-bedtime-planner');
 
-  btnAddEc.addEventListener('click', () => {
-    modalAddEc.classList.remove('hidden');
-    modalAddEc.classList.add('flex');
-  });
+  if (btnAddEc && modalAddEc) {
+    btnAddEc.addEventListener('click', () => {
+      modalAddEc.classList.remove('hidden');
+      modalAddEc.classList.add('flex');
+    });
+  }
 
-  formAddEc.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const name = document.getElementById('ec-name').value.trim();
-    const dayOfWeek = parseInt(document.getElementById('ec-day').value, 10);
-    const startTime = document.getElementById('ec-start').value;
-    const endTime = document.getElementById('ec-end').value;
-    const category = document.getElementById('ec-cat').value;
+  if (formAddEc) {
+    formAddEc.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('ec-name').value.trim();
+      const dayOfWeek = parseInt(document.getElementById('ec-day').value, 10);
+      const startTime = document.getElementById('ec-start').value;
+      const endTime = document.getElementById('ec-end').value;
+      const category = document.getElementById('ec-cat').value;
 
-    window.scholarStorage.addConstraint({ name, dayOfWeek, startTime, endTime, category });
-    modalAddEc.classList.add('hidden');
-    modalAddEc.classList.remove('flex');
-    formAddEc.reset();
-    renderPlannerView();
-  });
+      window.scholarStorage.addConstraint({ name, dayOfWeek, startTime, endTime, category });
+      modalAddEc.classList.add('hidden');
+      modalAddEc.classList.remove('flex');
+      formAddEc.reset();
+      renderPlannerView();
+    });
+  }
 
-  btnEditBedtimePlanner.addEventListener('click', () => {
-    document.getElementById('btn-open-schedule').click();
-  });
+  if (btnEditBedtimePlanner) {
+    btnEditBedtimePlanner.addEventListener('click', () => {
+      document.getElementById('btn-open-schedule').click();
+    });
+  }
 
   function renderPlannerView() {
     const profile = window.scholarStorage.getProfile();
     const constraints = window.scholarStorage.getConstraints();
     const assignments = window.scholarStorage.getAssignments();
 
-    document.getElementById('planner-bedtime-text').textContent = format12Hour(profile.targetBedtime);
+    const plannerBedtimeText = document.getElementById('planner-bedtime-text');
+    if (plannerBedtimeText) {
+      plannerBedtimeText.textContent = format12Hour(profile.targetBedtime);
+    }
 
-    // Render Extracurricular Commitments
     const ecGrid = document.getElementById('planner-extracurriculars-grid');
-    ecGrid.innerHTML = '';
+    if (ecGrid) {
+      ecGrid.innerHTML = '';
+      const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
-    constraints.forEach(c => {
-      const card = document.createElement('div');
-      card.className = 'p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between';
-      card.innerHTML = `
-        <div>
-          <div class="flex items-center space-x-1.5 mb-0.5">
-            <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-800 text-slate-300">${dayNames[c.dayOfWeek]}</span>
-            <span class="text-[10px] font-bold text-amber-400">${c.category || 'Routine'}</span>
+      constraints.forEach(c => {
+        const card = document.createElement('div');
+        card.className = 'p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between';
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center space-x-1.5 mb-0.5">
+              <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-200 text-slate-700">${dayNames[c.dayOfWeek]}</span>
+              <span class="text-[10px] font-bold text-amber-700">${c.category || 'Routine'}</span>
+            </div>
+            <div class="text-xs font-bold text-slate-800">${escapeHtml(c.name)}</div>
+            <div class="text-[10px] text-slate-400 font-mono">${c.startTime} - ${c.endTime}</div>
           </div>
-          <div class="text-xs font-bold text-slate-200">${escapeHtml(c.name)}</div>
-          <div class="text-[10px] text-slate-400 font-mono">${c.startTime} - ${c.endTime}</div>
-        </div>
-        <button class="btn-delete-ec text-slate-500 hover:text-red-400 p-1.5 rounded-lg transition" data-id="${c.id}" title="Remove Commitment">
-          <i data-lucide="trash-2" class="w-4 h-4"></i>
-        </button>
-      `;
+          <button class="btn-delete-ec text-slate-400 hover:text-rose-600 p-1.5 rounded-lg transition" data-id="${c.id}" title="Remove Commitment">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        `;
 
-      card.querySelector('.btn-delete-ec').addEventListener('click', () => {
-        window.scholarStorage.deleteConstraint(c.id);
-        renderPlannerView();
+        card.querySelector('.btn-delete-ec').addEventListener('click', () => {
+          window.scholarStorage.deleteConstraint(c.id);
+          renderPlannerView();
+        });
+
+        ecGrid.appendChild(card);
       });
+    }
 
-      ecGrid.appendChild(card);
-    });
-
-    // Render 5-Day Schedule Windows
     const calContainer = document.getElementById('calendar-days-container');
-    calContainer.innerHTML = '';
+    if (calContainer) {
+      calContainer.innerHTML = '';
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+      for (let dayOffset = 0; dayOffset < 5; dayOffset++) {
+        const date = new Date(today.getTime() + dayOffset * 86400000);
+        const dateStr = date.toISOString().split('T')[0];
+        const dayOfWeek = date.getDay();
+        const dayName = date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
 
-    for (let dayOffset = 0; dayOffset < 5; dayOffset++) {
-      const date = new Date(today.getTime() + dayOffset * 86400000);
-      const dateStr = date.toISOString().split('T')[0];
-      const dayOfWeek = date.getDay();
-      const dayName = date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+        const dayEC = constraints.filter(c => c.dayOfWeek === dayOfWeek);
 
-      const dayEC = constraints.filter(c => c.dayOfWeek === dayOfWeek);
+        const scheduledTasks = [];
+        assignments.forEach(asg => {
+          if (asg.subtasks) {
+            asg.subtasks.forEach(t => {
+              if (t.scheduledDate === dateStr) {
+                scheduledTasks.push({ ...t, subject: asg.subject, assignmentTitle: asg.title });
+              }
+            });
+          }
+        });
 
-      const scheduledTasks = [];
-      assignments.forEach(asg => {
-        if (asg.subtasks) {
-          asg.subtasks.forEach(t => {
-            if (t.scheduledDate === dateStr) {
-              scheduledTasks.push({ ...t, subject: asg.subject, assignmentTitle: asg.title });
-            }
-          });
-        }
-      });
+        const dayCard = document.createElement('div');
+        dayCard.className = 'p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5';
 
-      const dayCard = document.createElement('div');
-      dayCard.className = 'p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2.5';
-
-      let ecTags = dayEC.map(c => `
-        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] bg-slate-800 border border-slate-700 text-slate-300">
-          <i data-lucide="activity" class="w-3 h-3 text-amber-400 mr-1"></i>
-          ${escapeHtml(c.name)} (${c.startTime}–${c.endTime})
-        </span>
-      `).join('');
-
-      let taskBars = '';
-      if (scheduledTasks.length === 0) {
-        taskBars = `<div class="text-[11px] text-slate-500 italic py-1">No homework scheduled. Free study / restful evening.</div>`;
-      } else {
-        taskBars = scheduledTasks.map(t => `
-          <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs">
-            <div class="flex items-center space-x-2.5 truncate">
-              <span class="w-2.5 h-2.5 rounded-full ${t.completed ? 'bg-emerald-400' : 'bg-cyan-400'} shrink-0"></span>
-              <span class="font-medium text-slate-200 truncate ${t.completed ? 'line-through text-slate-500' : ''}">${escapeHtml(t.title)}</span>
-              <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded load-${t.cognitiveLoad}">${t.cognitiveLoad}</span>
-            </div>
-            <div class="text-[10px] text-slate-400 font-mono shrink-0 ml-2">
-              ${t.scheduledSlot || `${t.durationMinutes}m`}
-            </div>
-          </div>
+        let ecTags = dayEC.map(c => `
+          <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] bg-white border border-slate-200 text-slate-700">
+            <i data-lucide="activity" class="w-3 h-3 text-amber-500 mr-1"></i>
+            ${escapeHtml(c.name)} (${c.startTime}–${c.endTime})
+          </span>
         `).join('');
+
+        let taskBars = '';
+        if (scheduledTasks.length === 0) {
+          taskBars = `<div class="text-[11px] text-slate-400 italic py-1">No homework scheduled. Free study / restful evening.</div>`;
+        } else {
+          taskBars = scheduledTasks.map(t => `
+            <div class="flex items-center justify-between p-2.5 rounded-lg bg-white border border-slate-200 text-xs shadow-sm">
+              <div class="flex items-center space-x-2.5 truncate">
+                <span class="w-2.5 h-2.5 rounded-full ${t.completed ? 'bg-emerald-500' : 'bg-indigo-600'} shrink-0"></span>
+                <span class="font-medium text-slate-800 truncate ${t.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</span>
+                <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded load-${t.cognitiveLoad}">${t.cognitiveLoad}</span>
+              </div>
+              <div class="text-[10px] text-slate-400 font-mono shrink-0 ml-2">
+                ${t.scheduledSlot || `${t.durationMinutes}m`}
+              </div>
+            </div>
+          `).join('');
+        }
+
+        dayCard.innerHTML = `
+          <div class="flex items-center justify-between pb-2 border-b border-slate-200">
+            <div class="flex items-center space-x-2">
+              <span class="text-xs font-bold text-slate-800">${dayName}</span>
+              ${dayOffset === 0 ? '<span class="text-[10px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full border border-indigo-100 font-semibold">Today</span>' : ''}
+            </div>
+            <div class="text-[11px] text-amber-800 flex items-center space-x-1 font-medium">
+              <i data-lucide="moon" class="w-3.5 h-3.5 text-amber-500"></i>
+              <span>Hard Stop: ${format12Hour(profile.targetBedtime)}</span>
+            </div>
+          </div>
+          ${dayEC.length > 0 ? `<div class="flex flex-wrap gap-1.5">${ecTags}</div>` : ''}
+          <div class="space-y-1.5">${taskBars}</div>
+        `;
+
+        calContainer.appendChild(dayCard);
       }
-
-      dayCard.innerHTML = `
-        <div class="flex items-center justify-between pb-2 border-b border-slate-800/60">
-          <div class="flex items-center space-x-2">
-            <span class="text-xs font-bold text-slate-200">${dayName}</span>
-            ${dayOffset === 0 ? '<span class="text-[10px] bg-cyan-950 text-cyan-400 px-2 py-0.5 rounded-full border border-cyan-800/60 font-semibold">Today</span>' : ''}
-          </div>
-          <div class="text-[11px] text-amber-400 flex items-center space-x-1 font-medium">
-            <i data-lucide="moon" class="w-3.5 h-3.5"></i>
-            <span>Hard Stop: ${format12Hour(profile.targetBedtime)}</span>
-          </div>
-        </div>
-        ${dayEC.length > 0 ? `<div class="flex flex-wrap gap-1.5">${ecTags}</div>` : ''}
-        <div class="space-y-1.5">${taskBars}</div>
-      `;
-
-      calContainer.appendChild(dayCard);
     }
 
     lucide.createIcons();
@@ -711,35 +782,39 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function switchStudyHallTab(tab) {
     [tabBtnFlashcards, tabBtnQuizzes, tabBtnUnstuck].forEach(b => {
-      b.className = 'study-tab-btn px-4 py-2 rounded-xl font-semibold text-slate-400 hover:text-white transition flex items-center space-x-1.5';
+      if (b) {
+        b.className = 'study-tab-btn px-4 py-2 rounded-lg font-semibold text-slate-600 hover:text-slate-900 transition flex items-center space-x-1.5';
+      }
     });
-    tabContentFlashcards.classList.add('hidden');
-    tabContentQuizzes.classList.add('hidden');
-    tabContentUnstuck.classList.add('hidden');
+    if (tabContentFlashcards) tabContentFlashcards.classList.add('hidden');
+    if (tabContentQuizzes) tabContentQuizzes.classList.add('hidden');
+    if (tabContentUnstuck) tabContentUnstuck.classList.add('hidden');
 
     if (tab === 'flashcards') {
-      tabBtnFlashcards.className = 'study-tab-btn active px-4 py-2 rounded-xl font-semibold bg-emerald-600 text-white transition flex items-center space-x-1.5';
-      tabContentFlashcards.classList.remove('hidden');
+      if (tabBtnFlashcards) tabBtnFlashcards.className = 'study-tab-btn active px-4 py-2 rounded-lg font-semibold bg-white text-indigo-700 shadow-sm transition flex items-center space-x-1.5';
+      if (tabContentFlashcards) tabContentFlashcards.classList.remove('hidden');
     } else if (tab === 'quizzes') {
-      tabBtnQuizzes.className = 'study-tab-btn active px-4 py-2 rounded-xl font-semibold bg-cyan-600 text-white transition flex items-center space-x-1.5';
-      tabContentQuizzes.classList.remove('hidden');
+      if (tabBtnQuizzes) tabBtnQuizzes.className = 'study-tab-btn active px-4 py-2 rounded-lg font-semibold bg-white text-indigo-700 shadow-sm transition flex items-center space-x-1.5';
+      if (tabContentQuizzes) tabContentQuizzes.classList.remove('hidden');
     } else if (tab === 'unstuck') {
-      tabBtnUnstuck.className = 'study-tab-btn active px-4 py-2 rounded-xl font-semibold bg-amber-600 text-white transition flex items-center space-x-1.5';
-      tabContentUnstuck.classList.remove('hidden');
+      if (tabBtnUnstuck) tabBtnUnstuck.className = 'study-tab-btn active px-4 py-2 rounded-lg font-semibold bg-white text-indigo-700 shadow-sm transition flex items-center space-x-1.5';
+      if (tabContentUnstuck) tabContentUnstuck.classList.remove('hidden');
     }
   }
 
-  tabBtnFlashcards.addEventListener('click', () => switchStudyHallTab('flashcards'));
-  tabBtnQuizzes.addEventListener('click', () => switchStudyHallTab('quizzes'));
-  tabBtnUnstuck.addEventListener('click', () => switchStudyHallTab('unstuck'));
+  if (tabBtnFlashcards) tabBtnFlashcards.addEventListener('click', () => switchStudyHallTab('flashcards'));
+  if (tabBtnQuizzes) tabBtnQuizzes.addEventListener('click', () => switchStudyHallTab('quizzes'));
+  if (tabBtnUnstuck) tabBtnUnstuck.addEventListener('click', () => switchStudyHallTab('unstuck'));
 
-  selectStudyHallAsg.addEventListener('change', (e) => {
-    currentSelectedAssignmentId = e.target.value;
-    currentFlashcardIndex = 0;
-    currentQuizIndex = 0;
-    renderFlashcard();
-    renderQuiz();
-  });
+  if (selectStudyHallAsg) {
+    selectStudyHallAsg.addEventListener('change', (e) => {
+      currentSelectedAssignmentId = e.target.value;
+      currentFlashcardIndex = 0;
+      currentQuizIndex = 0;
+      renderFlashcard();
+      renderQuiz();
+    });
+  }
 
   // 3D Flashcard Controls
   const activeFlashcardEl = document.getElementById('active-flashcard');
@@ -752,10 +827,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnCardMastered = document.getElementById('btn-card-mastered');
   const btnCardStruggled = document.getElementById('btn-card-struggled');
 
-  activeFlashcardEl.addEventListener('click', (e) => {
-    if (e.target.closest('#btn-card-mastered') || e.target.closest('#btn-card-struggled')) return;
-    activeFlashcardEl.classList.toggle('is-flipped');
-  });
+  if (activeFlashcardEl) {
+    activeFlashcardEl.addEventListener('click', (e) => {
+      if (e.target.closest('#btn-card-mastered') || e.target.closest('#btn-card-struggled')) return;
+      activeFlashcardEl.classList.toggle('is-flipped');
+    });
+  }
 
   function getActiveFlashcards() {
     const assignments = window.scholarStorage.getAssignments();
@@ -766,13 +843,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderFlashcard() {
     const cards = getActiveFlashcards();
-    activeFlashcardEl.classList.remove('is-flipped');
+    if (activeFlashcardEl) activeFlashcardEl.classList.remove('is-flipped');
 
     if (cards.length === 0) {
-      cardFrontText.textContent = 'No flashcards generated for this assignment yet. Deconstruct coursework to synthesize active recall decks!';
-      cardBackText.textContent = 'Mechanistic explanations will appear here.';
-      cardCounter.textContent = 'Card 0 of 0';
-      cardMasteryBadge.textContent = 'Mastery: None';
+      if (cardFrontText) cardFrontText.textContent = 'No flashcards generated for this assignment yet. Deconstruct coursework to synthesize active recall decks!';
+      if (cardBackText) cardBackText.textContent = 'Mechanistic explanations will appear here.';
+      if (cardCounter) cardCounter.textContent = 'Card 0 of 0';
+      if (cardMasteryBadge) cardMasteryBadge.textContent = 'Mastery: None';
       return;
     }
 
@@ -780,40 +857,48 @@ document.addEventListener('DOMContentLoaded', () => {
     if (currentFlashcardIndex < 0) currentFlashcardIndex = cards.length - 1;
 
     const currentCard = cards[currentFlashcardIndex];
-    cardFrontText.textContent = currentCard.retrievalPrompt;
-    cardBackText.textContent = currentCard.mechanisticExplanation;
-    cardCounter.textContent = `Card ${currentFlashcardIndex + 1} of ${cards.length}`;
-    cardMasteryBadge.textContent = `Mastery: Level ${currentCard.masteryLevel || 0}`;
+    if (cardFrontText) cardFrontText.textContent = currentCard.retrievalPrompt;
+    if (cardBackText) cardBackText.textContent = currentCard.mechanisticExplanation;
+    if (cardCounter) cardCounter.textContent = `Card ${currentFlashcardIndex + 1} of ${cards.length}`;
+    if (cardMasteryBadge) cardMasteryBadge.textContent = `Mastery: Level ${currentCard.masteryLevel || 0}`;
   }
 
-  btnPrevCard.addEventListener('click', (e) => {
-    e.stopPropagation();
-    currentFlashcardIndex--;
-    renderFlashcard();
-  });
+  if (btnPrevCard) {
+    btnPrevCard.addEventListener('click', (e) => {
+      e.stopPropagation();
+      currentFlashcardIndex--;
+      renderFlashcard();
+    });
+  }
 
-  btnNextCard.addEventListener('click', (e) => {
-    e.stopPropagation();
-    currentFlashcardIndex++;
-    renderFlashcard();
-  });
+  if (btnNextCard) {
+    btnNextCard.addEventListener('click', (e) => {
+      e.stopPropagation();
+      currentFlashcardIndex++;
+      renderFlashcard();
+    });
+  }
 
-  btnCardMastered.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const cards = getActiveFlashcards();
-    if (cards.length > 0) {
-      const card = cards[currentFlashcardIndex];
-      window.scholarStorage.updateFlashcardMastery(currentSelectedAssignmentId, card.id, 1);
-      window.scholarAudio.playTaskComplete();
-    }
-    currentFlashcardIndex++;
-    renderFlashcard();
-  });
+  if (btnCardMastered) {
+    btnCardMastered.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const cards = getActiveFlashcards();
+      if (cards.length > 0) {
+        const card = cards[currentFlashcardIndex];
+        window.scholarStorage.updateFlashcardMastery(currentSelectedAssignmentId, card.id, 1);
+        window.scholarAudio.playTaskComplete();
+      }
+      currentFlashcardIndex++;
+      renderFlashcard();
+    });
+  }
 
-  btnCardStruggled.addEventListener('click', (e) => {
-    e.stopPropagation();
-    activeFlashcardEl.classList.remove('is-flipped');
-  });
+  if (btnCardStruggled) {
+    btnCardStruggled.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (activeFlashcardEl) activeFlashcardEl.classList.remove('is-flipped');
+    });
+  }
 
   // Diagnostic Mastery Quiz
   const quizQuestionText = document.getElementById('quiz-question-text');
@@ -830,28 +915,31 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderQuiz() {
     const quizzes = getActiveQuizzes();
-    quizFeedbackBox.classList.add('hidden');
-    quizFeedbackBox.innerHTML = '';
+    if (quizFeedbackBox) {
+      quizFeedbackBox.classList.add('hidden');
+      quizFeedbackBox.innerHTML = '';
+    }
 
     if (quizzes.length === 0) {
-      quizQuestionText.textContent = 'No diagnostic quizzes generated for this assignment yet.';
-      quizQuestionCounter.textContent = 'Question 0 of 0';
-      quizOptionsContainer.innerHTML = '';
+      if (quizQuestionText) quizQuestionText.textContent = 'No diagnostic quizzes generated for this assignment yet.';
+      if (quizQuestionCounter) quizQuestionCounter.textContent = 'Question 0 of 0';
+      if (quizOptionsContainer) quizOptionsContainer.innerHTML = '';
       return;
     }
 
     if (currentQuizIndex >= quizzes.length) currentQuizIndex = 0;
     const q = quizzes[currentQuizIndex];
 
-    quizQuestionCounter.textContent = `Question ${currentQuizIndex + 1} of ${quizzes.length}`;
-    quizQuestionText.textContent = q.question;
+    if (quizQuestionCounter) quizQuestionCounter.textContent = `Question ${currentQuizIndex + 1} of ${quizzes.length}`;
+    if (quizQuestionText) quizQuestionText.textContent = q.question;
+    if (!quizOptionsContainer) return;
     quizOptionsContainer.innerHTML = '';
 
     q.options.forEach((opt, idx) => {
       const btn = document.createElement('button');
-      btn.className = 'w-full text-left p-3.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 text-xs text-slate-200 transition flex items-start space-x-2.5 active:scale-[0.99]';
+      btn.className = 'w-full text-left p-3.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-800 transition flex items-start space-x-2.5 shadow-sm';
       btn.innerHTML = `
-        <span class="w-5 h-5 rounded-md bg-slate-800 font-bold text-slate-300 flex items-center justify-center shrink-0 text-[11px]">${String.fromCharCode(65 + idx)}</span>
+        <span class="w-5 h-5 rounded bg-white font-bold text-slate-600 flex items-center justify-center shrink-0 text-[11px] border border-slate-200">${String.fromCharCode(65 + idx)}</span>
         <span class="flex-1 leading-relaxed">${escapeHtml(opt)}</span>
       `;
 
@@ -869,15 +957,16 @@ document.addEventListener('DOMContentLoaded', () => {
       ? q.feedbackMap[selectedIdx]
       : isCorrect ? 'Correct! Robust pedagogical retrieval.' : 'Incorrect option.';
 
-    quizFeedbackBox.classList.remove('hidden', 'bg-emerald-950/40', 'border-emerald-600/40', 'text-emerald-300', 'bg-red-950/40', 'border-red-600/40', 'text-red-300');
+    if (!quizFeedbackBox) return;
+    quizFeedbackBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-900', 'bg-rose-50', 'border-rose-200', 'text-rose-900');
 
     if (isCorrect) {
-      quizFeedbackBox.classList.add('bg-emerald-950/40', 'border-emerald-600/40', 'text-emerald-300');
-      btn.classList.add('border-emerald-500', 'bg-emerald-950/40');
+      quizFeedbackBox.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-900');
+      btn.classList.add('border-emerald-500', 'bg-emerald-50/50');
       window.scholarAudio.playTaskComplete();
     } else {
-      quizFeedbackBox.classList.add('bg-red-950/40', 'border-red-600/40', 'text-red-300');
-      btn.classList.add('border-red-500', 'bg-red-950/40');
+      quizFeedbackBox.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-900');
+      btn.classList.add('border-rose-400', 'bg-rose-50/50');
     }
 
     quizFeedbackBox.innerHTML = `
@@ -891,68 +980,69 @@ document.addEventListener('DOMContentLoaded', () => {
   const inputSocraticMsg = document.getElementById('input-socratic-msg');
   const socraticChatHistory = document.getElementById('socratic-chat-history');
 
-  formSocraticChat.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const query = inputSocraticMsg.value.trim();
-    if (!query) return;
+  if (formSocraticChat) {
+    formSocraticChat.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const query = inputSocraticMsg.value.trim();
+      if (!query) return;
 
-    // Append Student Query
-    const studentBubble = document.createElement('div');
-    studentBubble.className = 'chat-bubble-student p-3.5 rounded-xl max-w-[85%] ml-auto text-right text-xs space-y-1';
-    studentBubble.innerHTML = `
-      <div class="text-slate-400 font-bold text-[10px]">You (Student)</div>
-      <p class="text-slate-100">${escapeHtml(query)}</p>
-    `;
-    socraticChatHistory.appendChild(studentBubble);
-    inputSocraticMsg.value = '';
-    socraticChatHistory.scrollTop = socraticChatHistory.scrollHeight;
+      const studentBubble = document.createElement('div');
+      studentBubble.className = 'chat-bubble-student p-3.5 rounded-xl max-w-[85%] ml-auto text-right text-xs space-y-1 shadow-sm';
+      studentBubble.innerHTML = `
+        <div class="text-indigo-200 font-bold text-[10px]">You (Student)</div>
+        <p>${escapeHtml(query)}</p>
+      `;
+      socraticChatHistory.appendChild(studentBubble);
+      inputSocraticMsg.value = '';
+      socraticChatHistory.scrollTop = socraticChatHistory.scrollHeight;
 
-    // Append Thinking bubble
-    const thinkingBubble = document.createElement('div');
-    thinkingBubble.className = 'chat-bubble-agent p-3.5 rounded-xl max-w-[85%] space-y-1 text-slate-400 italic text-[11px]';
-    thinkingBubble.innerHTML = `Socratic Coach analyzing conceptual framework...`;
-    socraticChatHistory.appendChild(thinkingBubble);
-    socraticChatHistory.scrollTop = socraticChatHistory.scrollHeight;
+      const thinkingBubble = document.createElement('div');
+      thinkingBubble.className = 'chat-bubble-agent p-3.5 rounded-xl max-w-[85%] space-y-1 text-slate-500 italic text-[11px]';
+      thinkingBubble.innerHTML = `Socratic Coach analyzing conceptual framework...`;
+      socraticChatHistory.appendChild(thinkingBubble);
+      socraticChatHistory.scrollTop = socraticChatHistory.scrollHeight;
 
-    const assignments = window.scholarStorage.getAssignments();
-    const currentAsg = assignments.find(a => a.id === currentSelectedAssignmentId) || assignments[0] || { title: 'General Coursework', subject: 'general' };
+      const assignments = window.scholarStorage.getAssignments();
+      const currentAsg = assignments.find(a => a.id === currentSelectedAssignmentId) || assignments[0] || { title: 'General Coursework', subject: 'general' };
 
-    const coachResp = await window.scholarSwarm.askSocraticCoach(query, currentAsg);
+      const coachResp = await window.scholarSwarm.askSocraticCoach(query, currentAsg);
 
-    thinkingBubble.remove();
+      thinkingBubble.remove();
 
-    const agentBubble = document.createElement('div');
-    agentBubble.className = 'chat-bubble-agent p-3.5 rounded-xl max-w-[85%] space-y-1.5 text-xs';
-    
-    const formattedReply = coachResp.reply
-      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-      .replace(/\n\n/g, '<br><br>')
-      .replace(/\n/g, '<br>');
+      const agentBubble = document.createElement('div');
+      agentBubble.className = 'chat-bubble-agent p-3.5 rounded-xl max-w-[85%] space-y-1.5 text-xs shadow-sm';
+      
+      const formattedReply = coachResp.reply
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n\n/g, '<br><br>')
+        .replace(/\n/g, '<br>');
 
-    agentBubble.innerHTML = `
-      <div class="flex items-center space-x-1.5 text-cyan-400 font-bold text-[11px]">
-        <i data-lucide="bot" class="w-3.5 h-3.5"></i>
-        <span>Socratic Concept Coach</span>
-      </div>
-      <div class="text-slate-200 leading-relaxed">${formattedReply}</div>
-    `;
+      agentBubble.innerHTML = `
+        <div class="flex items-center space-x-1.5 text-indigo-700 font-bold text-[11px]">
+          <i data-lucide="bot" class="w-3.5 h-3.5"></i>
+          <span>Socratic Concept Coach</span>
+        </div>
+        <div class="leading-relaxed text-slate-800">${formattedReply}</div>
+      `;
 
-    socraticChatHistory.appendChild(agentBubble);
-    lucide.createIcons();
-    socraticChatHistory.scrollTop = socraticChatHistory.scrollHeight;
-  });
+      socraticChatHistory.appendChild(agentBubble);
+      lucide.createIcons();
+      socraticChatHistory.scrollTop = socraticChatHistory.scrollHeight;
+    });
+  }
 
   function renderStudyHallView() {
     const assignments = window.scholarStorage.getAssignments();
-    selectStudyHallAsg.innerHTML = '';
-
-    assignments.forEach(asg => {
-      const opt = document.createElement('option');
-      opt.value = asg.id;
-      opt.textContent = `[${asg.subject.toUpperCase()}] ${asg.title}`;
-      if (asg.id === currentSelectedAssignmentId) opt.selected = true;
-      selectStudyHallAsg.appendChild(opt);
-    });
+    if (selectStudyHallAsg) {
+      selectStudyHallAsg.innerHTML = '';
+      assignments.forEach(asg => {
+        const opt = document.createElement('option');
+        opt.value = asg.id;
+        opt.textContent = `[${asg.subject.toUpperCase()}] ${asg.title}`;
+        if (asg.id === currentSelectedAssignmentId) opt.selected = true;
+        selectStudyHallAsg.appendChild(opt);
+      });
+    }
 
     renderFlashcard();
     renderQuiz();
@@ -977,7 +1067,9 @@ document.addEventListener('DOMContentLoaded', () => {
   function updatePomodoroDisplay() {
     const mins = Math.floor(pomodoroTimeLeft / 60);
     const secs = pomodoroTimeLeft % 60;
-    pomodoroTimerEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    if (pomodoroTimerEl) {
+      pomodoroTimerEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
   }
 
   function setPomodoroMode(mode) {
@@ -986,25 +1078,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (mode === 'focus') {
       pomodoroTimeLeft = 25 * 60;
-      pomodoroStateLabel.textContent = 'Deep Work Sprint (25 Mins)';
-      btnModeFocus.classList.add('active');
-      btnModeBreak.classList.remove('active');
+      if (pomodoroStateLabel) pomodoroStateLabel.textContent = 'Deep Work Sprint (25 Mins)';
+      if (btnModeFocus) btnModeFocus.classList.add('active');
+      if (btnModeBreak) btnModeBreak.classList.remove('active');
     } else {
       pomodoroTimeLeft = 5 * 60;
-      pomodoroStateLabel.textContent = 'Restorative Break (5 Mins)';
-      btnModeBreak.classList.add('active');
-      btnModeFocus.classList.remove('active');
+      if (pomodoroStateLabel) pomodoroStateLabel.textContent = 'Restorative Break (5 Mins)';
+      if (btnModeBreak) btnModeBreak.classList.add('active');
+      if (btnModeFocus) btnModeFocus.classList.remove('active');
     }
     updatePomodoroDisplay();
   }
 
-  btnModeFocus.addEventListener('click', () => setPomodoroMode('focus'));
-  btnModeBreak.addEventListener('click', () => setPomodoroMode('break'));
+  if (btnModeFocus) btnModeFocus.addEventListener('click', () => setPomodoroMode('focus'));
+  if (btnModeBreak) btnModeBreak.addEventListener('click', () => setPomodoroMode('break'));
 
   function startPomodoro() {
     if (isPomodoroRunning) return;
     isPomodoroRunning = true;
-    pomodoroBtnLabel.textContent = pomodoroMode === 'focus' ? 'Pause Focus Sprint' : 'Pause Break';
+    if (pomodoroBtnLabel) {
+      pomodoroBtnLabel.textContent = pomodoroMode === 'focus' ? 'Pause Focus Sprint' : 'Pause Break';
+    }
     
     if (pomodoroMode === 'focus') {
       window.scholarAudio.playBell(528, 2.0);
@@ -1022,7 +1116,7 @@ document.addEventListener('DOMContentLoaded', () => {
         
         if (pomodoroMode === 'focus') {
           window.scholarAudio.playBell(660, 3.5);
-          alert('🎉 Focus Sprint Complete! Taking a 5-minute break to restore executive attention.');
+          alert('🎉 Focus Sprint Complete! Taking a 5-minute break to restore attention.');
           setPomodoroMode('break');
           startPomodoro();
         } else {
@@ -1037,63 +1131,76 @@ document.addEventListener('DOMContentLoaded', () => {
   function pausePomodoro() {
     isPomodoroRunning = false;
     clearInterval(pomodoroInterval);
-    pomodoroBtnLabel.textContent = pomodoroMode === 'focus' ? 'Resume Focus Sprint' : 'Resume Break';
+    if (pomodoroBtnLabel) {
+      pomodoroBtnLabel.textContent = pomodoroMode === 'focus' ? 'Resume Focus Sprint' : 'Resume Break';
+    }
   }
 
   function resetPomodoro() {
     pausePomodoro();
     setPomodoroMode(pomodoroMode);
-    pomodoroBtnLabel.textContent = pomodoroMode === 'focus' ? 'Start Focus Sprint' : 'Start Break';
+    if (pomodoroBtnLabel) {
+      pomodoroBtnLabel.textContent = pomodoroMode === 'focus' ? 'Start Focus Sprint' : 'Start Break';
+    }
   }
 
-  btnPomodoroToggle.addEventListener('click', () => {
-    if (isPomodoroRunning) pausePomodoro();
-    else startPomodoro();
-  });
+  if (btnPomodoroToggle) {
+    btnPomodoroToggle.addEventListener('click', () => {
+      if (isPomodoroRunning) pausePomodoro();
+      else startPomodoro();
+    });
+  }
 
-  btnPomodoroReset.addEventListener('click', resetPomodoro);
+  if (btnPomodoroReset) btnPomodoroReset.addEventListener('click', resetPomodoro);
 
   // Pink Noise Audio Controls
-  btnToggleNoise.addEventListener('click', () => {
-    if (window.scholarAudio.isPinkNoisePlaying) {
-      window.scholarAudio.stopPinkNoise();
-      noiseLabel.textContent = 'Play Pink Noise';
-      soundIndicator.classList.add('hidden');
-      soundIndicator.classList.remove('flex');
-    } else {
-      const vol = parseFloat(noiseVolSlider.value);
-      window.scholarAudio.startPinkNoise(vol);
-      noiseLabel.textContent = 'Stop Pink Noise';
-      soundIndicator.classList.remove('hidden');
-      soundIndicator.classList.add('flex');
-    }
-  });
+  if (btnToggleNoise) {
+    btnToggleNoise.addEventListener('click', () => {
+      if (window.scholarAudio.isPinkNoisePlaying) {
+        window.scholarAudio.stopPinkNoise();
+        noiseLabel.textContent = 'Play Pink Noise';
+        soundIndicator.classList.add('hidden');
+        soundIndicator.classList.remove('flex');
+      } else {
+        const vol = parseFloat(noiseVolSlider.value);
+        window.scholarAudio.startPinkNoise(vol);
+        noiseLabel.textContent = 'Stop Pink Noise';
+        soundIndicator.classList.remove('hidden');
+        soundIndicator.classList.add('flex');
+      }
+    });
+  }
 
-  noiseVolSlider.addEventListener('input', (e) => {
-    window.scholarAudio.setPinkNoiseVolume(parseFloat(e.target.value));
-  });
+  if (noiseVolSlider) {
+    noiseVolSlider.addEventListener('input', (e) => {
+      window.scholarAudio.setPinkNoiseVolume(parseFloat(e.target.value));
+    });
+  }
 
   function renderStandupView() {
     const standup = window.scholarSwarm.runStandupCoach();
-    document.getElementById('standup-minutes').textContent = `${standup.totalTonightMinutes} mins`;
-    document.getElementById('standup-wraptime').textContent = standup.wrapUpTime;
+    const standupMinutes = document.getElementById('standup-minutes');
+    const standupWrapTime = document.getElementById('standup-wraptime');
+    if (standupMinutes) standupMinutes.textContent = `${standup.totalTonightMinutes} mins`;
+    if (standupWrapTime) standupWrapTime.textContent = standup.wrapUpTime;
 
     const listEl = document.getElementById('priority-queue-list');
+    if (!listEl) return;
     listEl.innerHTML = '';
 
     if (standup.tonightTasks.length === 0) {
       listEl.innerHTML = `
         <div class="text-center py-8 text-slate-500 text-xs">
-          <i data-lucide="check-circle" class="w-8 h-8 text-emerald-500 mx-auto mb-2 opacity-60"></i>
-          All scheduled micro-tasks for tonight are completed! Enjoy your evening and sleep well.
+          <i data-lucide="check-circle" class="w-8 h-8 text-emerald-500 mx-auto mb-2 opacity-70"></i>
+          All scheduled micro-tasks for tonight are completed! Sleep well and recharge.
         </div>`;
     } else {
       standup.tonightTasks.forEach(task => {
         const item = document.createElement('div');
-        item.className = 'flex items-center justify-between p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 transition';
+        item.className = 'saas-card p-3.5 flex items-center justify-between hover:border-slate-300 transition';
         item.innerHTML = `
           <div class="flex items-center space-x-3.5 flex-1 min-w-0 pr-2">
-            <button class="btn-check-task w-5 h-5 rounded-md border border-slate-600 hover:border-emerald-400 flex items-center justify-center transition shrink-0 ${task.completed ? 'bg-emerald-500 border-emerald-500 text-white' : 'text-transparent'}"
+            <button class="btn-check-task w-5 h-5 rounded-md border border-slate-300 hover:border-indigo-600 flex items-center justify-center transition shrink-0 ${task.completed ? 'bg-indigo-600 border-indigo-600 text-white' : 'text-transparent'}"
               data-asg="${task.assignmentId}" data-task="${task.id}">
               <i data-lucide="check" class="w-3.5 h-3.5"></i>
             </button>
@@ -1103,11 +1210,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded load-${task.cognitiveLoad}">${task.cognitiveLoad}</span>
                 <span class="text-[10px] text-slate-400 font-mono">${task.durationMinutes}m • Slot: ${task.scheduledSlot || 'Tonight'}</span>
               </div>
-              <h4 class="text-xs font-bold text-slate-100 truncate">${escapeHtml(task.title)}</h4>
-              <p class="text-[10px] text-slate-400 truncate">${escapeHtml(task.description || '')}</p>
+              <h4 class="text-xs font-bold text-slate-900 truncate">${escapeHtml(task.title)}</h4>
+              <p class="text-[11px] text-slate-500 truncate">${escapeHtml(task.description || '')}</p>
             </div>
           </div>
-          <button class="btn-start-focus-task p-2 rounded-xl bg-slate-800 hover:bg-purple-600/30 text-slate-400 hover:text-purple-300 transition shrink-0" title="Start Focus Sprint on this task">
+          <button class="btn-start-focus-task p-2 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition shrink-0" title="Start Focus Sprint on this task">
             <i data-lucide="timer" class="w-4 h-4"></i>
           </button>
         `;
@@ -1118,6 +1225,22 @@ document.addEventListener('DOMContentLoaded', () => {
     bindTaskCheckButtons(listEl);
     bindStartFocusButtons(listEl);
     lucide.createIcons();
+  }
+
+  // =========================================================================
+  // VIEW 6: SWARM MONITOR VIEW
+  // =========================================================================
+  function renderSwarmView() {
+    const profile = window.scholarStorage.getProfile();
+    const isLiveGemini = !!profile.geminiApiKey;
+    if (monitorEngineLabel) {
+      monitorEngineLabel.textContent = isLiveGemini
+        ? 'Engine: Google Gemini 2.5 Flash Live API'
+        : 'Engine: Local Heuristic Knowledge Base (Deterministic High-School Domain Rules)';
+    }
+    if (telemetryFeed) {
+      telemetryFeed.scrollTop = telemetryFeed.scrollHeight;
+    }
   }
 
   // =========================================================================
@@ -1163,21 +1286,30 @@ document.addEventListener('DOMContentLoaded', () => {
   const settingStartTime = document.getElementById('setting-starttime');
   const settingGeminiKey = document.getElementById('setting-gemini-key');
 
-  btnOpenSchedule.addEventListener('click', () => {
-    const profile = window.scholarStorage.getProfile();
-    settingBedtime.value = profile.targetBedtime || '22:30';
-    settingStartTime.value = profile.studyStartTime || '16:00';
+  if (btnOpenSchedule) {
+    btnOpenSchedule.addEventListener('click', () => {
+      const profile = window.scholarStorage.getProfile();
+      if (settingBedtime) settingBedtime.value = profile.targetBedtime || '22:30';
+      if (settingStartTime) settingStartTime.value = profile.studyStartTime || '16:00';
 
-    modalSchedule.classList.remove('hidden');
-    modalSchedule.classList.add('flex');
-  });
+      if (modalSchedule) {
+        modalSchedule.classList.remove('hidden');
+        modalSchedule.classList.add('flex');
+      }
+    });
+  }
 
-  btnOpenSettings.addEventListener('click', () => {
-    const profile = window.scholarStorage.getProfile();
-    settingGeminiKey.value = profile.geminiApiKey || '';
-    modalSettings.classList.remove('hidden');
-    modalSettings.classList.add('flex');
-  });
+  if (btnOpenSettings) {
+    btnOpenSettings.addEventListener('click', () => {
+      const profile = window.scholarStorage.getProfile();
+      if (settingGeminiKey) settingGeminiKey.value = profile.geminiApiKey || '';
+
+      if (modalSettings) {
+        modalSettings.classList.remove('hidden');
+        modalSettings.classList.add('flex');
+      }
+    });
+  }
 
   document.querySelectorAll('.btn-close-modal').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1190,26 +1322,35 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  btnSaveSchedule.addEventListener('click', () => {
-    window.scholarStorage.updateProfile({
-      targetBedtime: settingBedtime.value,
-      studyStartTime: settingStartTime.value
+  if (btnSaveSchedule) {
+    btnSaveSchedule.addEventListener('click', () => {
+      window.scholarStorage.updateProfile({
+        targetBedtime: settingBedtime.value,
+        studyStartTime: settingStartTime.value
+      });
+      if (modalSchedule) {
+        modalSchedule.classList.add('hidden');
+        modalSchedule.classList.remove('flex');
+      }
+      syncGamification();
+      if (currentView === 'planner') renderPlannerView();
+      else if (currentView === 'dashboard') renderDashboard();
     });
-    modalSchedule.classList.add('hidden');
-    modalSchedule.classList.remove('flex');
-    syncGamification();
-    if (currentView === 'planner') renderPlannerView();
-    else if (currentView === 'dashboard') renderDashboard();
-  });
+  }
 
-  btnSaveSettings.addEventListener('click', () => {
-    window.scholarStorage.updateProfile({
-      geminiApiKey: settingGeminiKey.value.trim()
+  if (btnSaveSettings) {
+    btnSaveSettings.addEventListener('click', () => {
+      window.scholarStorage.updateProfile({
+        geminiApiKey: settingGeminiKey.value.trim()
+      });
+      if (modalSettings) {
+        modalSettings.classList.add('hidden');
+        modalSettings.classList.remove('flex');
+      }
+      syncGamification();
+      alert('Engine settings saved. Dual engine configured.');
     });
-    modalSettings.classList.add('hidden');
-    modalSettings.classList.remove('flex');
-    alert('Engine settings saved. Dual engine configured.');
-  });
+  }
 
   function escapeHtml(str) {
     if (!str) return '';

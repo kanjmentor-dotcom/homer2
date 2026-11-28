@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,19 +9,21 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
-      darkMode: 'class',
       theme: {
         extend: {
           colors: {
-            darkbg: '#0a0e17',
-            cardbg: '#111827',
-            bordercol: '#1f293d',
-            apush: '#f59e0b',
-            bio: '#10b981',
-            math: '#06b6d4',
-            lit: '#a855f7',
-            chem: '#f43f5e',
-            general: '#6366f1'
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca'
+            },
+            apush: '#d97706',
+            bio: '#059669',
+            math: '#0891b2',
+            lit: '#7c3aed',
+            chem: '#e11d48'
           }
         }
       }
@@ -34,919 +36,987 @@
   <!-- Google Fonts: Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="css/styles.css">
 </head>
-<body class="bg-darkbg text-slate-100 min-h-screen selection:bg-cyan-500 selection:text-white flex flex-col">
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col md:flex-row font-sans selection:bg-indigo-100 selection:text-indigo-900">
 
   <!-- ============================================================ -->
-  <!-- TOP NAVIGATION HEADER & GAMIFICATION BAR -->
+  <!-- MOBILE TOP HEADER (VISIBLE ON MOBILE ONLY) -->
   <!-- ============================================================ -->
-  <header class="sticky top-0 z-40 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/80 px-4 lg:px-8 py-2.5">
-    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-      
-      <!-- Brand & Evaluator Swarm Monitor Button -->
-      <div class="flex items-center space-x-3">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-600 via-indigo-600 to-purple-600 flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
-          <i data-lucide="cpu" class="w-5 h-5 text-white"></i>
-        </div>
-        <div>
-          <div class="flex items-center space-x-2">
-            <h1 class="text-base font-bold tracking-tight bg-gradient-to-r from-cyan-400 via-indigo-300 to-purple-400 bg-clip-text text-transparent">
-              ScholarFlow AI
-            </h1>
-            <button id="btn-open-swarm-monitor" class="group flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full bg-cyan-950/90 hover:bg-cyan-900 text-cyan-300 border border-cyan-700/60 transition text-[11px] font-semibold" title="Inspect 4-Agent Swarm Topology & Telemetry">
-              <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-              <span>Swarm Monitor</span>
-              <i data-lucide="chevron-right" class="w-3 h-3 group-hover:translate-x-0.5 transition"></i>
-            </button>
-          </div>
-          <p class="text-[11px] text-slate-400">High School Autonomous Homework Swarm</p>
-        </div>
+  <header class="md:hidden sticky top-0 z-40 bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between shadow-sm">
+    <div class="flex items-center space-x-2.5">
+      <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-sm">
+        <i data-lucide="cpu" class="w-4 h-4"></i>
       </div>
-
-      <!-- Gamification Ledger & Level XP -->
-      <div class="flex items-center space-x-4 lg:space-x-6">
-        
-        <!-- Streak Counter -->
-        <div class="flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold">
-          <i data-lucide="flame" class="w-4 h-4 text-amber-400 fill-amber-400/30"></i>
-          <span id="streak-display">5-Day Streak</span>
-        </div>
-
-        <!-- Level & XP Progression -->
-        <div class="hidden sm:flex flex-col w-36 lg:w-44">
-          <div class="flex justify-between items-center text-xs mb-1">
-            <span class="font-bold text-slate-200" id="level-display">Level 3 Scholar</span>
-            <span class="text-slate-400 font-mono text-[10px]" id="xp-numbers">240 / 400 XP</span>
-          </div>
-          <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden border border-slate-700">
-            <div id="xp-bar" class="bg-gradient-to-r from-cyan-500 to-indigo-500 h-1.5 rounded-full transition-all duration-500" style="width: 60%"></div>
-          </div>
-        </div>
-
-        <!-- Routine & Settings Trigger Modals -->
-        <div class="flex items-center space-x-1.5">
-          <button id="btn-open-schedule" class="p-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition text-xs flex items-center space-x-1 border border-slate-700/60" title="Bedtime & Routine Constraints">
-            <i data-lucide="calendar-clock" class="w-4 h-4 text-cyan-400"></i>
-            <span class="hidden md:inline">Bedtime</span>
-          </button>
-
-          <button id="btn-open-settings" class="p-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition text-xs flex items-center space-x-1 border border-slate-700/60" title="LLM Engine & API Configuration">
-            <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
-            <span class="hidden md:inline">Engine</span>
-          </button>
-        </div>
-
+      <div>
+        <h1 class="text-sm font-bold text-slate-900 tracking-tight">ScholarFlow AI</h1>
+        <p class="text-[10px] text-slate-500">Autonomous Homework Swarm</p>
       </div>
+    </div>
 
+    <div class="flex items-center space-x-2">
+      <div class="flex items-center space-x-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
+        <i data-lucide="flame" class="w-3.5 h-3.5 text-amber-500 fill-amber-500/20"></i>
+        <span id="mobile-streak-display">5d</span>
+      </div>
+      <button id="btn-toggle-mobile-sidebar" class="p-2 rounded-lg text-slate-600 hover:bg-slate-100">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+      </button>
     </div>
   </header>
 
   <!-- ============================================================ -->
-  <!-- 5-AREA STUDENT NAVIGATION BAR (UI/UX SIMPLIFICATION) -->
+  <!-- SIDEBAR NAVIGATION (CLEAN SAAS DASHBOARD) -->
   <!-- ============================================================ -->
-  <nav class="bg-slate-900/90 border-b border-slate-800 px-4 lg:px-8 py-1.5 sticky top-[57px] z-30 backdrop-blur-md">
-    <div class="max-w-7xl mx-auto flex items-center justify-between overflow-x-auto no-scrollbar gap-2">
-      <div class="flex items-center space-x-1.5 md:space-x-3 text-xs font-semibold py-1">
-        <button class="nav-tab-btn active px-3.5 py-1.5 rounded-xl border border-transparent text-slate-300 hover:text-white flex items-center space-x-1.5 transition" data-view="dashboard">
-          <i data-lucide="layout-dashboard" class="w-4 h-4 text-cyan-400"></i>
-          <span>Dashboard</span>
-        </button>
-
-        <button class="nav-tab-btn px-3.5 py-1.5 rounded-xl border border-transparent text-slate-300 hover:text-white flex items-center space-x-1.5 transition" data-view="assignments">
-          <i data-lucide="file-text" class="w-4 h-4 text-amber-400"></i>
-          <span>Assignments</span>
-          <span class="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-300 border border-slate-700" id="nav-assignments-count">4</span>
-        </button>
-
-        <button class="nav-tab-btn px-3.5 py-1.5 rounded-xl border border-transparent text-slate-300 hover:text-white flex items-center space-x-1.5 transition" data-view="planner">
-          <i data-lucide="calendar" class="w-4 h-4 text-emerald-400"></i>
-          <span>Study Planner</span>
-        </button>
-
-        <button class="nav-tab-btn px-3.5 py-1.5 rounded-xl border border-transparent text-slate-300 hover:text-white flex items-center space-x-1.5 transition" data-view="studyhall">
-          <i data-lucide="brain-circuit" class="w-4 h-4 text-purple-400"></i>
-          <span>Study Hall</span>
-        </button>
-
-        <button class="nav-tab-btn px-3.5 py-1.5 rounded-xl border border-transparent text-slate-300 hover:text-white flex items-center space-x-1.5 transition" data-view="standup">
-          <i data-lucide="check-circle-2" class="w-4 h-4 text-rose-400"></i>
-          <span>Daily Standup</span>
-        </button>
-      </div>
-
-      <!-- Quick status indicator -->
-      <div class="hidden md:flex items-center space-x-2 text-[11px] text-slate-400 shrink-0">
-        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-        <span id="header-bedtime-status">Bedtime: 10:30 PM Hard Stop</span>
+  <aside id="main-sidebar" class="hidden md:flex flex-col w-64 bg-white border-r border-slate-200 h-screen sticky top-0 shrink-0 z-30 transition-transform">
+    
+    <!-- Sidebar Header: Brand & App Identity -->
+    <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-sm shadow-indigo-100">
+          <i data-lucide="cpu" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h2 class="text-sm font-bold text-slate-900 tracking-tight">ScholarFlow AI</h2>
+          <span class="inline-flex items-center text-[10px] font-medium text-indigo-700 bg-indigo-50 px-1.5 py-0.2 rounded border border-indigo-100">
+            4-Agent Swarm
+          </span>
+        </div>
       </div>
     </div>
-  </nav>
+
+    <!-- Student Profile Badge in Sidebar -->
+    <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
+      <div class="flex items-center space-x-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs shrink-0">
+          AR
+        </div>
+        <div class="min-w-0">
+          <div class="text-xs font-bold text-slate-800 truncate">Alex Rivera</div>
+          <div class="text-[10px] text-slate-500 truncate">Junior • 6 AP/Honors</div>
+        </div>
+      </div>
+      <div class="flex items-center space-x-1">
+        <button id="btn-open-settings" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white border border-transparent hover:border-slate-200 transition" title="Engine & Settings">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-500"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Navigation Items (6 Sections) -->
+    <nav class="flex-1 p-3.5 space-y-1 overflow-y-auto">
+      <button class="sidebar-nav-btn active" data-view="dashboard">
+        <i data-lucide="layout-dashboard" class="w-4 h-4 mr-2.5 nav-icon"></i>
+        <span>Dashboard</span>
+      </button>
+
+      <button class="sidebar-nav-btn" data-view="assignments">
+        <i data-lucide="file-text" class="w-4 h-4 mr-2.5 nav-icon"></i>
+        <span>Assignments</span>
+        <span class="ml-auto text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200" id="sidebar-asg-count">4</span>
+      </button>
+
+      <button class="sidebar-nav-btn" data-view="planner">
+        <i data-lucide="calendar" class="w-4 h-4 mr-2.5 nav-icon"></i>
+        <span>Study Planner</span>
+      </button>
+
+      <button class="sidebar-nav-btn" data-view="studyhall">
+        <i data-lucide="brain-circuit" class="w-4 h-4 mr-2.5 nav-icon"></i>
+        <span>Study Hall</span>
+      </button>
+
+      <button class="sidebar-nav-btn" data-view="standup">
+        <i data-lucide="check-circle-2" class="w-4 h-4 mr-2.5 nav-icon"></i>
+        <span>Daily Standup</span>
+      </button>
+
+      <button class="sidebar-nav-btn" data-view="swarm">
+        <i data-lucide="network" class="w-4 h-4 mr-2.5 nav-icon text-indigo-500"></i>
+        <span>Swarm Monitor</span>
+        <span class="ml-auto w-2 h-2 rounded-full bg-emerald-500"></span>
+      </button>
+    </nav>
+
+    <!-- Sidebar Bottom: Progress & Routine Quick Card -->
+    <div class="p-4 m-3 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+      <div class="flex items-center justify-between text-xs">
+        <span class="font-bold text-slate-700" id="sidebar-level">Level 3 Scholar</span>
+        <span class="text-[10px] font-mono text-slate-500" id="sidebar-xp-text">240/400 XP</span>
+      </div>
+      
+      <div class="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+        <div id="sidebar-xp-bar" class="bg-indigo-600 h-1.5 rounded-full transition-all duration-300" style="width: 60%"></div>
+      </div>
+
+      <div class="pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px] text-slate-600">
+        <div class="flex items-center space-x-1.5">
+          <i data-lucide="flame" class="w-3.5 h-3.5 text-amber-500 fill-amber-500/20"></i>
+          <span class="font-semibold" id="sidebar-streak">5-Day Streak</span>
+        </div>
+        <button id="btn-open-schedule" class="text-indigo-600 hover:text-indigo-700 font-medium flex items-center space-x-1" title="Bedtime Defense">
+          <i data-lucide="moon" class="w-3 h-3 text-amber-500"></i>
+          <span id="sidebar-bedtime">10:30 PM</span>
+        </button>
+      </div>
+    </div>
+
+  </aside>
 
   <!-- ============================================================ -->
-  <!-- MAIN APPLICATION VIEWS CONTAINER -->
+  <!-- MAIN CONTENT AREA -->
   <!-- ============================================================ -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 lg:px-8 py-6">
-
-    <!-- ============================================================ -->
-    <!-- VIEW 1: DASHBOARD -->
-    <!-- ============================================================ -->
-    <section id="view-dashboard" class="app-view space-y-6">
-      
-      <!-- Welcome Hero Banner -->
-      <div class="glass-panel rounded-2xl p-6 border border-slate-800 relative overflow-hidden bg-gradient-to-r from-slate-900 via-indigo-950/30 to-slate-900">
-        <div class="max-w-2xl space-y-2">
-          <span class="text-[11px] font-mono uppercase tracking-wider text-cyan-400 font-semibold px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-800/40">
-            Student Overview
-          </span>
-          <h2 class="text-2xl font-bold text-white tracking-tight">
-            Welcome back, <span class="bg-gradient-to-r from-cyan-400 to-indigo-300 bg-clip-text text-transparent">Alex</span>!
-          </h2>
-          <p class="text-xs text-slate-300 leading-relaxed">
-            Your autonomous 4-agent swarm has deconstructed your coursework into manageable micro-tasks. 
-            All tasks are mapped around your varsity track schedule and bounded by your <span class="text-amber-400 font-semibold">10:30 PM bedtime hard stop</span> to preserve healthy adolescent sleep.
-          </p>
-        </div>
-
-        <div class="mt-4 flex flex-wrap gap-2 text-xs">
-          <button class="btn-goto-view px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold transition flex items-center space-x-1.5" data-view="standup">
-            <i data-lucide="timer" class="w-4 h-4"></i>
-            <span>Start Tonight's Focus Sprint</span>
-          </button>
-          <button class="btn-goto-view px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold transition flex items-center space-x-1.5" data-view="assignments">
-            <i data-lucide="plus" class="w-4 h-4 text-cyan-400"></i>
-            <span>Deconstruct New Assignment</span>
-          </button>
-          <button class="btn-goto-view px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold transition flex items-center space-x-1.5" data-view="studyhall">
-            <i data-lucide="sparkles" class="w-4 h-4 text-emerald-400"></i>
-            <span>Practice Active Recall</span>
-          </button>
-        </div>
+  <div class="flex-1 flex flex-col min-w-0">
+    
+    <!-- Top Utility Bar -->
+    <div class="hidden md:flex items-center justify-between px-8 py-3.5 bg-white border-b border-slate-200 text-xs">
+      <div class="flex items-center space-x-2 text-slate-500">
+        <span class="font-medium text-slate-900" id="page-breadcrumb">Dashboard</span>
+        <span>•</span>
+        <span id="current-date-display">Today</span>
       </div>
 
-      <!-- Quick Metrics Grid -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="glass-panel p-4 rounded-xl border border-slate-800">
-          <div class="flex items-center justify-between text-slate-400 text-xs mb-1">
-            <span>Study Streak</span>
-            <i data-lucide="flame" class="w-4 h-4 text-amber-400"></i>
-          </div>
-          <div class="text-xl font-bold text-amber-400" id="dash-streak">5 Days Active</div>
-          <div class="text-[11px] text-slate-400 mt-1">Consistent evening routine</div>
+      <div class="flex items-center space-x-4">
+        <div class="flex items-center space-x-1.5 text-slate-600">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span class="font-medium" id="top-bedtime-status">Bedtime: 10:30 PM Hard Stop</span>
         </div>
 
-        <div class="glass-panel p-4 rounded-xl border border-slate-800">
-          <div class="flex items-center justify-between text-slate-400 text-xs mb-1">
-            <span>Tonight's Workload</span>
-            <i data-lucide="clock" class="w-4 h-4 text-cyan-400"></i>
-          </div>
-          <div class="text-xl font-bold text-cyan-300" id="dash-tonight-min">75 Mins</div>
-          <div class="text-[11px] text-slate-400 mt-1" id="dash-tonight-wrap">Est. Wrap: 8:15 PM</div>
-        </div>
+        <div class="h-4 w-[1px] bg-slate-200"></div>
 
-        <div class="glass-panel p-4 rounded-xl border border-slate-800">
-          <div class="flex items-center justify-between text-slate-400 text-xs mb-1">
-            <span>Active Coursework</span>
-            <i data-lucide="book-open" class="w-4 h-4 text-purple-400"></i>
-          </div>
-          <div class="text-xl font-bold text-purple-300" id="dash-active-asg">4 Subjects</div>
-          <div class="text-[11px] text-slate-400 mt-1">APUSH, Bio, Calc, Lit</div>
-        </div>
-
-        <div class="glass-panel p-4 rounded-xl border border-slate-800">
-          <div class="flex items-center justify-between text-slate-400 text-xs mb-1">
-            <span>Bedtime Boundary</span>
-            <i data-lucide="moon" class="w-4 h-4 text-emerald-400"></i>
-          </div>
-          <div class="text-xl font-bold text-emerald-400" id="dash-bedtime">10:30 PM</div>
-          <div class="text-[11px] text-emerald-500/80 mt-1">Strict sleep protection active</div>
+        <div class="flex items-center space-x-2">
+          <span class="text-[11px] font-mono text-slate-500" id="top-engine-badge">Engine: Local Heuristic</span>
         </div>
       </div>
+    </div>
 
-      <!-- Two-Column Priority & Milestones Layout -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Scrollable Workspace Views Container -->
+    <main class="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto space-y-6">
+
+      <!-- ============================================================ -->
+      <!-- VIEW 1: DASHBOARD -->
+      <!-- ============================================================ -->
+      <section id="view-dashboard" class="app-view space-y-6">
         
-        <!-- Tonight's Priority Focus Queue (7 cols) -->
-        <div class="lg:col-span-7 glass-panel rounded-2xl p-5 border border-slate-800 space-y-4">
+        <!-- Welcome Banner -->
+        <div class="saas-card p-6 bg-gradient-to-r from-white via-indigo-50/20 to-white flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1 max-w-xl">
+            <div class="flex items-center space-x-2">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
+                Executive Function Copilot
+              </span>
+              <span class="text-xs text-slate-400" id="dash-date-str">Saturday, Nov 28</span>
+            </div>
+            <h2 class="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">
+              Good evening, Alex. Ready for tonight's study window?
+            </h2>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              Your 4-agent swarm organized tonight's micro-tasks around your after-school commitments. All work is scheduled to wrap up safely before your <span class="font-semibold text-slate-700">10:30 PM bedtime</span>.
+            </p>
+          </div>
+
+          <div class="flex items-center space-x-2.5">
+            <button class="btn-goto-view px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition flex items-center space-x-2" data-view="standup">
+              <i data-lucide="timer" class="w-4 h-4"></i>
+              <span>Start Focus Sprint</span>
+            </button>
+            <button class="btn-goto-view px-4 py-2.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold transition flex items-center space-x-2" data-view="assignments">
+              <i data-lucide="plus" class="w-4 h-4 text-indigo-600"></i>
+              <span>New Assignment</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 Key Metrics Overview -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="saas-card p-4">
+            <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+              <span>Study Streak</span>
+              <i data-lucide="flame" class="w-4 h-4 text-amber-500"></i>
+            </div>
+            <div class="text-xl font-bold text-slate-900" id="dash-streak">5 Days Active</div>
+            <p class="text-[11px] text-slate-400 mt-0.5">Consecutive daily sessions</p>
+          </div>
+
+          <div class="saas-card p-4">
+            <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+              <span>Tonight's Workload</span>
+              <i data-lucide="clock" class="w-4 h-4 text-indigo-600"></i>
+            </div>
+            <div class="text-xl font-bold text-slate-900" id="dash-tonight-min">75 Mins</div>
+            <p class="text-[11px] text-slate-400 mt-0.5" id="dash-tonight-wrap">Est. Wrap: 8:15 PM</p>
+          </div>
+
+          <div class="saas-card p-4">
+            <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+              <span>Active Coursework</span>
+              <i data-lucide="book-open" class="w-4 h-4 text-purple-600"></i>
+            </div>
+            <div class="text-xl font-bold text-slate-900" id="dash-active-asg">4 Courses</div>
+            <p class="text-[11px] text-slate-400 mt-0.5">APUSH, Bio, Calc, Lit</p>
+          </div>
+
+          <div class="saas-card p-4">
+            <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+              <span>Bedtime Hard Stop</span>
+              <i data-lucide="moon" class="w-4 h-4 text-emerald-600"></i>
+            </div>
+            <div class="text-xl font-bold text-slate-900" id="dash-bedtime">10:30 PM</div>
+            <p class="text-[11px] text-emerald-600 mt-0.5">Sleep strictly protected</p>
+          </div>
+        </div>
+
+        <!-- Two Column Main Dashboard -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          
+          <!-- Left Column: Today's Priorities (7 cols) -->
+          <div class="lg:col-span-7 saas-card p-5 space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div class="flex items-center space-x-2">
+                <i data-lucide="check-circle" class="w-4 h-4 text-indigo-600"></i>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Today's Priority Focus Queue</h3>
+              </div>
+              <button class="btn-goto-view text-xs text-indigo-600 hover:text-indigo-700 font-semibold" data-view="standup">
+                Open Standup & Timer &rarr;
+              </button>
+            </div>
+
+            <div id="dashboard-priority-list" class="space-y-2.5">
+              <!-- Dynamically populated tonight tasks -->
+            </div>
+          </div>
+
+          <!-- Right Column: Active Coursework & Swarm Status (5 cols) -->
+          <div class="lg:col-span-5 space-y-6">
+            
+            <!-- Active Coursework Milestones -->
+            <div class="saas-card p-5 space-y-4">
+              <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex items-center space-x-2">
+                  <i data-lucide="layers" class="w-4 h-4 text-amber-500"></i>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Upcoming Assignments</h3>
+                </div>
+                <button class="btn-goto-view text-xs text-indigo-600 hover:text-indigo-700 font-semibold" data-view="assignments">
+                  View All &rarr;
+                </button>
+              </div>
+
+              <div id="dashboard-assignments-summary" class="space-y-2.5">
+                <!-- Dynamically populated summaries -->
+              </div>
+            </div>
+
+            <!-- AI Agent Activity Status Card -->
+            <div class="saas-card p-5 space-y-3">
+              <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+                <div class="flex items-center space-x-2">
+                  <i data-lucide="network" class="w-4 h-4 text-indigo-600"></i>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">AI Swarm Status</h3>
+                </div>
+                <button class="btn-goto-view text-xs text-indigo-600 hover:text-indigo-700 font-semibold" data-view="swarm">
+                  Open Swarm Monitor &rarr;
+                </button>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
+                  <div>
+                    <div class="font-bold text-slate-800 text-[11px]">Task Architect</div>
+                    <div class="text-[10px] text-slate-400">Cognitive deconstruction</div>
+                  </div>
+                  <span class="w-2 h-2 rounded-full bg-emerald-500" title="Ready"></span>
+                </div>
+
+                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
+                  <div>
+                    <div class="font-bold text-slate-800 text-[11px]">Temporal Strategist</div>
+                    <div class="text-[10px] text-slate-400">Bedtime & routine</div>
+                  </div>
+                  <span class="w-2 h-2 rounded-full bg-emerald-500" title="Ready"></span>
+                </div>
+
+                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
+                  <div>
+                    <div class="font-bold text-slate-800 text-[11px]">Concept Coach</div>
+                    <div class="text-[10px] text-slate-400">Active recall & quizzes</div>
+                  </div>
+                  <span class="w-2 h-2 rounded-full bg-emerald-500" title="Ready"></span>
+                </div>
+
+                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
+                  <div>
+                    <div class="font-bold text-slate-800 text-[11px]">Standup Coach</div>
+                    <div class="text-[10px] text-slate-400">Focus sprint queue</div>
+                  </div>
+                  <span class="w-2 h-2 rounded-full bg-emerald-500" title="Ready"></span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
+      </section>
+
+      <!-- ============================================================ -->
+      <!-- VIEW 2: ASSIGNMENTS (TASK ARCHITECT) -->
+      <!-- ============================================================ -->
+      <section id="view-assignments" class="app-view hidden space-y-6">
+        
+        <!-- Top Bar: Demonstrator Presets -->
+        <div class="saas-card p-5 space-y-3">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-2">
-              <i data-lucide="check-circle" class="w-5 h-5 text-purple-400"></i>
-              <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">Tonight's Priority Focus Queue</h3>
+              <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600"></i>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">High School Demonstration Presets</h3>
             </div>
-            <button class="btn-goto-view text-xs text-cyan-400 hover:underline" data-view="standup">
-              Open Standup & Timer &rarr;
-            </button>
+            <span class="text-[11px] text-slate-500">Click to instantly populate assignment scope:</span>
           </div>
 
-          <div id="dashboard-priority-list" class="space-y-2.5">
-            <!-- Dynamically populated tonight tasks -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <button class="preset-btn text-left p-3 rounded-xl bg-amber-50/60 hover:bg-amber-50 border border-amber-200 transition" data-preset="apush">
+              <div class="font-bold text-amber-900 text-xs">📜 APUSH DBQ</div>
+              <div class="text-[11px] text-amber-700 truncate">7-Doc Progressive Reforms</div>
+            </button>
+
+            <button class="preset-btn text-left p-3 rounded-xl bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-200 transition" data-preset="bio">
+              <div class="font-bold text-emerald-900 text-xs">🧬 AP Bio Lab Report</div>
+              <div class="text-[11px] text-emerald-700 truncate">Gel Electrophoresis Digest</div>
+            </button>
+
+            <button class="preset-btn text-left p-3 rounded-xl bg-cyan-50/60 hover:bg-cyan-50 border border-cyan-200 transition" data-preset="math">
+              <div class="font-bold text-cyan-900 text-xs">📐 AP Calculus Set</div>
+              <div class="text-[11px] text-cyan-700 truncate">Optimization & Related Rates</div>
+            </button>
+
+            <button class="preset-btn text-left p-3 rounded-xl bg-purple-50/60 hover:bg-purple-50 border border-purple-200 transition" data-preset="lit">
+              <div class="font-bold text-purple-900 text-xs">🎭 AP Lit Analysis</div>
+              <div class="text-[11px] text-purple-700 truncate">Hamlet Soliloquy Scansion</div>
+            </button>
           </div>
         </div>
 
-        <!-- Coursework Progress & Presets Quick Access (5 cols) -->
-        <div class="lg:col-span-5 glass-panel rounded-2xl p-5 border border-slate-800 space-y-4">
-          <div class="flex items-center justify-between">
+        <!-- Ingestion Form & Deconstruction Area -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          
+          <!-- Ingestion Form (7 cols) -->
+          <div class="lg:col-span-7 saas-card p-6 space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div class="flex items-center space-x-2">
+                <i data-lucide="file-plus" class="w-4 h-4 text-indigo-600"></i>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Assignment Ingestion</h3>
+              </div>
+              <span class="text-[10px] text-indigo-700 font-mono px-2 py-0.5 rounded bg-indigo-50 border border-indigo-100">
+                Task Architect
+              </span>
+            </div>
+
+            <form id="form-ingest" class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Assignment Title</label>
+                <input type="text" id="input-title" required placeholder="e.g. Progressive Era 7-Doc DBQ or Gel Electrophoresis Report"
+                  class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm">
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Course / Subject</label>
+                  <select id="select-subject" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm">
+                    <option value="apush">AP U.S. History (Amber)</option>
+                    <option value="bio">AP Biology (Emerald)</option>
+                    <option value="math">AP Calculus (Cyan)</option>
+                    <option value="lit">AP English Literature (Purple)</option>
+                    <option value="chem">AP Chemistry (Rose)</option>
+                    <option value="general">General Honors / Coursework</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Target Due Date</label>
+                  <input type="date" id="input-duedate" required
+                    class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm">
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between items-center mb-1">
+                  <label class="block text-xs font-semibold text-slate-700">Raw Prompt / Syllabus / Rubric Instructions</label>
+                  <span class="text-[10px] text-slate-400" id="prompt-word-count">0 words (min 10 required)</span>
+                </div>
+                <textarea id="input-prompt" rows="3" required placeholder="Paste the prompt instructions, teacher guidelines, or rubric milestones..."
+                  class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm"></textarea>
+              </div>
+
+              <button type="submit" id="btn-submit-swarm"
+                class="w-full py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs tracking-wide shadow-sm flex items-center justify-center space-x-2 transition active:scale-[0.99]">
+                <i data-lucide="play" class="w-4 h-4 fill-white"></i>
+                <span>Deconstruct into Micro-Tasks with Swarm</span>
+              </button>
+
+              <div id="ingest-status-alert" class="hidden p-3 rounded-lg border text-xs leading-relaxed transition-all"></div>
+            </form>
+          </div>
+
+          <!-- Standards Explainer (5 cols) -->
+          <div class="lg:col-span-5 saas-card p-6 space-y-4">
+            <div class="flex items-center space-x-2 pb-3 border-b border-slate-100">
+              <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Cognitive Load Rules</h3>
+            </div>
+
+            <div class="space-y-3 text-xs text-slate-600">
+              <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+                <span class="font-bold text-slate-900 block">15–35 Minute Atomic Deliverables</span>
+                <p class="text-slate-500 text-[11px]">Tasks are bounded to 15–35 minutes so students never stare at an amorphous 4-hour assignment.</p>
+              </div>
+
+              <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+                <span class="font-bold text-slate-900 block">Cognitive Energy Labels</span>
+                <p class="text-slate-500 text-[11px]"><span class="text-rose-700 font-semibold">High</span> (analytical writing/proofs), <span class="text-amber-700 font-semibold">Medium</span> (outlining/synthesis), <span class="text-emerald-700 font-semibold">Low</span> (formatting/citations).</p>
+              </div>
+
+              <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+                <span class="font-bold text-slate-900 block">Pedagogical Pitfalls</span>
+                <p class="text-slate-500 text-[11px]">Identifies course-specific traps (e.g. document quoting without HIPP sourcing in APUSH, or linear vs log curve plotting in AP Bio).</p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Active Coursework Accordions -->
+        <div class="saas-card p-6 space-y-4">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
             <div class="flex items-center space-x-2">
-              <i data-lucide="layers" class="w-5 h-5 text-amber-400"></i>
-              <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">Active Coursework</h3>
+              <i data-lucide="list" class="w-4 h-4 text-slate-700"></i>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Deconstructed Coursework</h3>
             </div>
-            <button class="btn-goto-view text-xs text-amber-400 hover:underline" data-view="assignments">
-              View All &rarr;
-            </button>
+            <span class="text-xs font-mono text-slate-400" id="assignments-count-badge">4 Courses</span>
           </div>
 
-          <div id="dashboard-assignments-summary" class="space-y-3">
-            <!-- Dynamically populated assignment summaries -->
+          <div id="assignments-accordion-list" class="space-y-3">
+            <!-- Dynamically populated assignments -->
           </div>
         </div>
 
-      </div>
+      </section>
 
-    </section>
-
-    <!-- ============================================================ -->
-    <!-- VIEW 2: ASSIGNMENTS (TASK ARCHITECT - FEATURE 1) -->
-    <!-- ============================================================ -->
-    <section id="view-assignments" class="app-view hidden space-y-6">
-      
-      <!-- Top Area: Demonstration Presets & Ingestion Form -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- ============================================================ -->
+      <!-- VIEW 3: STUDY PLANNER (TEMPORAL STRATEGIST) -->
+      <!-- ============================================================ -->
+      <section id="view-planner" class="app-view hidden space-y-6">
         
-        <!-- Ingestion Form & High School Presets (7 cols) -->
-        <div class="lg:col-span-7 glass-panel rounded-2xl p-5 border border-slate-800 space-y-4">
-          <div class="flex items-center justify-between pb-2 border-b border-slate-800/80">
-            <div class="flex items-center space-x-2">
-              <i data-lucide="file-plus-2" class="w-5 h-5 text-cyan-400"></i>
-              <h2 class="text-sm font-bold uppercase tracking-wider text-slate-200">Assignment Ingestion & Cognitive Deconstruction</h2>
+        <!-- Bedtime Defense Banner -->
+        <div class="saas-card p-6 bg-gradient-to-r from-white via-amber-50/20 to-white flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1 max-w-xl">
+            <div class="flex items-center space-x-2 text-amber-700 text-xs font-bold uppercase tracking-wider">
+              <i data-lucide="moon" class="w-4 h-4"></i>
+              <span>Temporal Strategist Engine</span>
             </div>
-            <span class="text-[10px] text-cyan-400 font-mono px-2 py-0.5 rounded bg-cyan-950 border border-cyan-800">
-              Task Architect (FR-1)
-            </span>
+            <h2 class="text-xl font-bold text-slate-900 tracking-tight">Extracurricular-Aware Evening Calendar</h2>
+            <p class="text-xs text-slate-600">
+              High cognitive load tasks are placed early in open study blocks. All work is strictly terminated before your <span class="font-bold text-amber-800" id="planner-bedtime-text">10:30 PM</span> bedtime cutoff.
+            </p>
           </div>
 
-          <!-- 4 High School Presets (Demonstration Readiness) -->
-          <div>
-            <div class="flex items-center justify-between mb-1.5">
-              <label class="text-[11px] font-semibold text-slate-300 uppercase tracking-wider">
-                High School Presets (Click to Test)
-              </label>
-              <span class="text-[10px] text-slate-400">AP / Honors Tested</span>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <button class="preset-btn text-left p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-amber-500/40 text-amber-300 text-xs transition active:scale-[0.98]"
-                data-preset="apush">
-                <span class="font-bold block text-xs">📜 APUSH 7-Doc DBQ</span>
-                <span class="text-[10px] text-slate-400">Progressive Era Labor Reforms</span>
-              </button>
-              <button class="preset-btn text-left p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-emerald-500/40 text-emerald-300 text-xs transition active:scale-[0.98]"
-                data-preset="bio">
-                <span class="font-bold block text-xs">🧬 AP Bio Restriction Lab</span>
-                <span class="text-[10px] text-slate-400">Gel Electrophoresis Report</span>
-              </button>
-              <button class="preset-btn text-left p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/40 text-cyan-300 text-xs transition active:scale-[0.98]"
-                data-preset="math">
-                <span class="font-bold block text-xs">📐 AP Calc Optimization</span>
-                <span class="text-[10px] text-slate-400">Extrema & Related Rates</span>
-              </button>
-              <button class="preset-btn text-left p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-purple-500/40 text-purple-300 text-xs transition active:scale-[0.98]"
-                data-preset="lit">
-                <span class="font-bold block text-xs">🎭 AP Lit Hamlet Essay</span>
-                <span class="text-[10px] text-slate-400">Act III Soliloquy Scansion</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Ingestion Form -->
-          <form id="form-ingest" class="space-y-3 pt-2">
-            <div>
-              <label class="block text-xs font-semibold text-slate-300 mb-1">Assignment Title</label>
-              <input type="text" id="input-title" required placeholder="e.g. Progressive Era DBQ or Gel Electrophoresis Report"
-                class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500 transition">
-            </div>
-
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Subject</label>
-                <select id="select-subject" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-2 py-2 text-xs text-white focus:outline-none focus:border-cyan-500 transition">
-                  <option value="apush">AP U.S. History (Amber)</option>
-                  <option value="bio">AP Biology (Emerald)</option>
-                  <option value="math">AP Calculus / Math (Cyan)</option>
-                  <option value="lit">AP English Literature (Purple)</option>
-                  <option value="chem">AP Chemistry (Rose)</option>
-                  <option value="general">General Honors / Coursework</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Due Date</label>
-                <input type="date" id="input-duedate" required
-                  class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500 transition">
-              </div>
-            </div>
-
-            <div>
-              <div class="flex justify-between items-center mb-1">
-                <label class="block text-xs font-semibold text-slate-300">Raw Assignment Prompt / Rubric Text</label>
-                <span class="text-[10px] text-slate-400" id="prompt-word-count">0 words (min 10 required)</span>
-              </div>
-              <textarea id="input-prompt" rows="3" required placeholder="Paste the prompt instructions, syllabus requirements, or teacher rubric here..."
-                class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500 transition"></textarea>
-            </div>
-
-            <button type="submit" id="btn-submit-swarm"
-              class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-600 via-indigo-600 to-purple-600 hover:from-cyan-500 hover:to-purple-500 text-white font-semibold text-xs tracking-wide shadow-lg shadow-cyan-500/20 flex items-center justify-center space-x-2 transition duration-200 active:scale-[0.99]">
-              <i data-lucide="play" class="w-4 h-4 fill-white"></i>
-              <span>Deconstruct with 4-Agent Swarm</span>
+          <div class="flex items-center space-x-2">
+            <button id="btn-add-extracurricular" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition flex items-center space-x-1.5 shadow-sm">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Add Commitment</span>
             </button>
+            <button id="btn-edit-bedtime-planner" class="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold transition flex items-center space-x-1.5 shadow-sm">
+              <i data-lucide="clock" class="w-4 h-4 text-slate-500"></i>
+              <span>Bedtime Settings</span>
+            </button>
+          </div>
+        </div>
 
-            <!-- Loading / Success / Error Alert Box -->
-            <div id="ingest-status-alert" class="hidden p-3 rounded-xl border text-xs leading-relaxed transition-all"></div>
+        <!-- Weekly Commitments Grid -->
+        <div class="saas-card p-6 space-y-4">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div class="flex items-center space-x-2">
+              <i data-lucide="activity" class="w-4 h-4 text-indigo-600"></i>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Recurring Commitments & Routine</h3>
+            </div>
+            <span class="text-[11px] text-slate-400">Track, robotics, family dinner</span>
+          </div>
+
+          <div id="planner-extracurriculars-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <!-- Dynamically populated extracurricular cards -->
+          </div>
+        </div>
+
+        <!-- 5-Day Visual Schedule Windows -->
+        <div class="saas-card p-6 space-y-4">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div class="flex items-center space-x-2">
+              <i data-lucide="calendar-range" class="w-4 h-4 text-indigo-600"></i>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Evening Time-Blocking Timeline</h3>
+            </div>
+            <div class="flex items-center space-x-1.5 text-xs text-emerald-700 font-medium">
+              <i data-lucide="shield-check" class="w-4 h-4"></i>
+              <span>Zero Overlaps • Bedtime Defended</span>
+            </div>
+          </div>
+
+          <div id="calendar-days-container" class="space-y-3.5">
+            <!-- Dynamically populated daily schedule bars -->
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ============================================================ -->
+      <!-- VIEW 4: STUDY HALL (SOCRATIC CONCEPT COACH) -->
+      <!-- ============================================================ -->
+      <section id="view-studyhall" class="app-view hidden space-y-6">
+        
+        <!-- Header & Course Selector -->
+        <div class="saas-card p-6 flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex items-center space-x-2 text-indigo-700 text-xs font-bold uppercase tracking-wider">
+              <i data-lucide="brain-circuit" class="w-4 h-4"></i>
+              <span>Socratic Concept Coach</span>
+            </div>
+            <h2 class="text-xl font-bold text-slate-900 tracking-tight">Active Recall & Diagnostic Mastery</h2>
+            <p class="text-xs text-slate-500">
+              Test conceptual mechanisms without passive rote memorization. The Socratic Assistant scaffolds your thinking while strictly refusing to ghostwrite or solve problems for you.
+            </p>
+          </div>
+
+          <div class="flex items-center space-x-2">
+            <label class="text-xs text-slate-600 font-semibold">Active Subject:</label>
+            <select id="select-studyhall-asg" class="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm">
+              <!-- Dynamically populated options -->
+            </select>
+          </div>
+        </div>
+
+        <!-- Mode Navigation Tabs -->
+        <div class="flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs w-fit">
+          <button id="tab-btn-flashcards" class="study-tab-btn active px-4 py-2 rounded-lg font-semibold bg-white text-indigo-700 shadow-sm transition flex items-center space-x-1.5">
+            <i data-lucide="rotate-3d" class="w-4 h-4"></i>
+            <span>Active Recall (3D Cards)</span>
+          </button>
+          <button id="tab-btn-quizzes" class="study-tab-btn px-4 py-2 rounded-lg font-semibold text-slate-600 hover:text-slate-900 transition flex items-center space-x-1.5">
+            <i data-lucide="check-square" class="w-4 h-4"></i>
+            <span>Diagnostic Mastery Quiz</span>
+          </button>
+          <button id="tab-btn-unstuck" class="study-tab-btn px-4 py-2 rounded-lg font-semibold text-slate-600 hover:text-slate-900 transition flex items-center space-x-1.5">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+            <span>Socratic Coach 🛡️</span>
+          </button>
+        </div>
+
+        <!-- TAB 1: 3D Active Recall Flashcards -->
+        <div id="tab-content-flashcards" class="study-tab-content saas-card p-6 space-y-4">
+          <div class="flex items-center justify-between text-xs text-slate-500">
+            <span id="card-counter" class="font-mono font-semibold text-slate-800">Card 1 of 2</span>
+            <div class="flex items-center space-x-3">
+              <span class="text-[11px] text-slate-400">Click card anywhere to flip</span>
+              <span id="card-mastery-badge" class="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">Mastery: Level 1</span>
+            </div>
+          </div>
+
+          <!-- 3D Flashcard Scene -->
+          <div class="flashcard-scene max-w-2xl mx-auto my-2">
+            <div id="active-flashcard" class="flashcard-card">
+              <!-- Front Face -->
+              <div class="flashcard-face p-6">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100 font-semibold">
+                    Retrieval Prompt (Front)
+                  </span>
+                  <i data-lucide="rotate-3d" class="w-4 h-4 text-slate-400"></i>
+                </div>
+                <div class="my-auto py-6">
+                  <p id="card-front-text" class="text-sm md:text-base font-semibold text-slate-900 leading-relaxed text-center">
+                    Loading retrieval prompt...
+                  </p>
+                </div>
+                <div class="text-[11px] text-slate-400 text-center flex items-center justify-center space-x-1">
+                  <i data-lucide="mouse-pointer" class="w-3.5 h-3.5"></i>
+                  <span>Click to reveal mechanistic explanation</span>
+                </div>
+              </div>
+
+              <!-- Back Face -->
+              <div class="flashcard-face flashcard-face-back p-6">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
+                    Mechanistic Explanation (Back)
+                  </span>
+                  <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
+                </div>
+                <div class="my-auto py-4 overflow-y-auto max-h-48">
+                  <p id="card-back-text" class="text-xs md:text-sm text-slate-700 leading-relaxed">
+                    Loading explanation...
+                  </p>
+                </div>
+                <div class="flex items-center justify-between pt-3 border-t border-slate-100 text-xs">
+                  <span class="text-slate-500 text-[11px]">Did you retrieve this correctly?</span>
+                  <div class="flex space-x-2">
+                    <button id="btn-card-struggled" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition">
+                      Again
+                    </button>
+                    <button id="btn-card-mastered" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">
+                      Mastered (+1)
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card Controls -->
+          <div class="flex items-center justify-between max-w-2xl mx-auto pt-2">
+            <button id="btn-prev-card" class="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium flex items-center space-x-1.5 transition shadow-sm">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              <span>Previous</span>
+            </button>
+            <button id="btn-next-card" class="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium flex items-center space-x-1.5 transition shadow-sm">
+              <span>Next</span>
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 2: Diagnostic Mastery Quiz -->
+        <div id="tab-content-quizzes" class="study-tab-content hidden saas-card p-6 space-y-4">
+          <div class="max-w-2xl mx-auto space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono text-indigo-600 uppercase tracking-wider font-semibold">Diagnostic Concept Check</span>
+              <span id="quiz-question-counter" class="text-xs text-slate-500 font-mono">Question 1 of 1</span>
+            </div>
+
+            <h3 id="quiz-question-text" class="text-sm md:text-base font-bold text-slate-900 leading-snug">
+              Question text loading...
+            </h3>
+
+            <div id="quiz-options-container" class="space-y-2.5">
+              <!-- Dynamically populated options -->
+            </div>
+
+            <div id="quiz-feedback-box" class="hidden p-4 rounded-xl border text-xs leading-relaxed transition-all">
+              <!-- Feedback injected here -->
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: Socratic Unstuck Assistant -->
+        <div id="tab-content-unstuck" class="study-tab-content hidden saas-card p-6 space-y-4">
+          <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start space-x-2.5">
+            <i data-lucide="shield-check" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+            <div>
+              <span class="font-bold">Academic Integrity Guardrail Active:</span>
+              The Socratic Coach will never generate completed answers, ghostwrite essays, or solve homework problems directly.
+              It provides guiding frameworks, analogies, and questions to build your independent mastery.
+            </div>
+          </div>
+
+          <!-- Chat History -->
+          <div id="socratic-chat-history" class="h-64 overflow-y-auto space-y-3 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <div class="chat-bubble-agent p-3.5 rounded-xl max-w-[85%] space-y-1">
+              <div class="flex items-center space-x-1.5 text-indigo-700 font-bold text-[11px]">
+                <i data-lucide="bot" class="w-3.5 h-3.5"></i>
+                <span>Socratic Concept Coach</span>
+              </div>
+              <p class="text-slate-800">
+                Welcome! Which step, document, or mathematical equation are you stuck on right now? Share where your thinking is starting, and I'll give you a framework to solve it yourself.
+              </p>
+            </div>
+          </div>
+
+          <!-- Chat Input -->
+          <form id="form-socratic-chat" class="flex space-x-2">
+            <input type="text" id="input-socratic-msg" placeholder="Ask for guidance on a concept, formula, or document perspective..."
+              class="flex-1 bg-white border border-slate-200 rounded-lg px-4 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm">
+            <button type="submit" class="px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center space-x-1.5 transition shadow-sm">
+              <span>Ask Coach</span>
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            </button>
           </form>
         </div>
 
-        <!-- Task Architect Explainer & Ingestion Standards (5 cols) -->
-        <div class="lg:col-span-5 glass-panel rounded-2xl p-5 border border-slate-800 space-y-4">
-          <div class="flex items-center space-x-2 pb-2 border-b border-slate-800/80">
-            <i data-lucide="shield-check" class="w-5 h-5 text-emerald-400"></i>
-            <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">Pedagogical Deconstruction Standards</h3>
-          </div>
+      </section>
 
-          <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
-            <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
-              <span class="font-bold text-cyan-300 block">1. Atomic Micro-Tasks (15–35 Mins)</span>
-              <p class="text-slate-400 text-[11px]">Large, vague assignments trigger executive function paralysis. The Task Architect breaks prompts into sequenced 15–35 minute deliverables.</p>
+      <!-- ============================================================ -->
+      <!-- VIEW 5: DAILY STANDUP & FOCUS ZONE (STANDUP COACH) -->
+      <!-- ============================================================ -->
+      <section id="view-standup" class="app-view hidden space-y-6">
+        
+        <!-- Standup Header -->
+        <div class="saas-card p-6 bg-gradient-to-r from-white via-indigo-50/20 to-white flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1 max-w-xl">
+            <div class="flex items-center space-x-2 text-indigo-700 text-xs font-bold uppercase tracking-wider">
+              <i data-lucide="flag" class="w-4 h-4"></i>
+              <span>Standup Coach & Focus Execution</span>
             </div>
-
-            <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
-              <span class="font-bold text-amber-300 block">2. Cognitive Energy Classification</span>
-              <p class="text-slate-400 text-[11px]">Tasks are marked <span class="text-red-400 font-semibold">High</span> (analytical writing, mathematical derivations), <span class="text-amber-400 font-semibold">Medium</span> (data synthesis, outlining), or <span class="text-emerald-400 font-semibold">Low</span> (formatting, citations).</p>
-            </div>
-
-            <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
-              <span class="font-bold text-purple-300 block">3. Pedagogical Pitfalls & Traps</span>
-              <p class="text-slate-400 text-[11px]">Identifies common high-school traps (e.g. document summarizing without HIPP analysis in DBQs, or linear standard curve plotting in gel electrophoresis).</p>
-            </div>
-          </div>
-        </div>
-
-      </div>
-
-      <!-- Active Coursework Items & Micro-Task Breakdown -->
-      <div class="glass-panel rounded-2xl p-5 border border-slate-800 space-y-4">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-2">
-            <i data-lucide="clipboard-list" class="w-5 h-5 text-indigo-400"></i>
-            <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">All Deconstructed Coursework Items</h3>
-          </div>
-          <span class="text-xs text-slate-400 font-mono" id="assignments-count-badge">4 Active</span>
-        </div>
-
-        <div id="assignments-accordion-list" class="space-y-3">
-          <!-- Dynamically populated assignments -->
-        </div>
-      </div>
-
-    </section>
-
-    <!-- ============================================================ -->
-    <!-- VIEW 3: STUDY PLANNER (TEMPORAL STRATEGIST - FEATURE 2) -->
-    <!-- ============================================================ -->
-    <section id="view-planner" class="app-view hidden space-y-6">
-      
-      <!-- Bedtime Defense Banner & Schedule Summary -->
-      <div class="glass-panel rounded-2xl p-5 border border-slate-800 bg-gradient-to-r from-slate-900 via-amber-950/20 to-slate-900">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-          <div class="space-y-1">
-            <div class="flex items-center space-x-2 text-amber-400 font-bold text-xs uppercase tracking-wider">
-              <i data-lucide="shield-alert" class="w-4 h-4"></i>
-              <span>Temporal Strategist Engine (FR-2)</span>
-            </div>
-            <h2 class="text-xl font-bold text-white">Extracurricular-Aware Calendar & Bedtime Defense</h2>
-            <p class="text-xs text-slate-300">
-              High-cognitive tasks are scheduled earlier in the evening when analytical capacity is highest. 
-              The system prevents deadline cramming and strictly terminates all scheduled study by <span class="text-amber-400 font-bold" id="planner-bedtime-text">10:30 PM</span>.
+            <h2 class="text-xl font-bold text-slate-900 tracking-tight">Daily Evening Standup & Pomodoro Sprint</h2>
+            <p class="text-xs text-slate-600">
+              Work through tonight's priority micro-tasks, run 25-minute Pomodoro sprints with 5-minute restorative breaks, and mask distractions with algorithmic pink noise.
             </p>
           </div>
 
-          <div class="flex items-center space-x-2">
-            <button id="btn-add-extracurricular" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center space-x-1.5 border border-slate-700 transition">
-              <i data-lucide="plus" class="w-4 h-4 text-cyan-400"></i>
-              <span>Add Extracurricular</span>
-            </button>
-            <button id="btn-edit-bedtime-planner" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold flex items-center space-x-1.5 transition">
-              <i data-lucide="moon" class="w-4 h-4"></i>
-              <span>Adjust Bedtime</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Weekly Extracurricular Commitments & Routine -->
-      <div class="glass-panel rounded-2xl p-5 border border-slate-800 space-y-3">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-2">
-            <i data-lucide="activity" class="w-5 h-5 text-cyan-400"></i>
-            <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">Weekly Extracurricular & Routine Blocks</h3>
-          </div>
-          <span class="text-[11px] text-slate-400">Fixed student constraints</span>
-        </div>
-
-        <div id="planner-extracurriculars-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-          <!-- Dynamically populated extracurricular cards with delete buttons -->
-        </div>
-      </div>
-
-      <!-- Daily / Weekly Evening Schedule Timeline -->
-      <div class="glass-panel rounded-2xl p-5 border border-slate-800 space-y-4">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-2">
-            <i data-lucide="calendar-range" class="w-5 h-5 text-amber-400"></i>
-            <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">Daily & Weekly Study Windows</h3>
-          </div>
-          <div class="flex items-center space-x-2 text-xs text-amber-400 font-medium">
-            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-            <span>No task overlaps • Bedtime defended</span>
+          <div class="flex items-center space-x-3 text-xs">
+            <div class="p-3 rounded-xl bg-white border border-slate-200 text-center min-w-[110px] shadow-sm">
+              <span class="text-[10px] uppercase font-semibold text-slate-400 block">Tonight Focus</span>
+              <span class="text-base font-bold text-indigo-700" id="standup-minutes">75 mins</span>
+              <span class="text-[9px] text-slate-400 block">+ 10m breaks</span>
+            </div>
+            <div class="p-3 rounded-xl bg-white border border-slate-200 text-center min-w-[110px] shadow-sm">
+              <span class="text-[10px] uppercase font-semibold text-slate-400 block">Est. Wrap-Up</span>
+              <span class="text-base font-bold text-emerald-700" id="standup-wraptime">8:15 PM</span>
+              <span class="text-[9px] text-emerald-600 block">✓ Sleep protected</span>
+            </div>
           </div>
         </div>
 
-        <div id="calendar-days-container" class="space-y-3.5">
-          <!-- Dynamically populated daily schedule bars -->
-        </div>
-      </div>
-
-    </section>
-
-    <!-- ============================================================ -->
-    <!-- VIEW 4: STUDY HALL (SOCRATIC CONCEPT COACH - FEATURE 3) -->
-    <!-- ============================================================ -->
-    <section id="view-studyhall" class="app-view hidden space-y-6">
-      
-      <!-- Header with Coursework Selector -->
-      <div class="glass-panel rounded-2xl p-5 border border-slate-800 flex flex-wrap items-center justify-between gap-4">
-        <div class="space-y-1">
-          <div class="flex items-center space-x-2 text-emerald-400 font-bold text-xs uppercase tracking-wider">
-            <i data-lucide="brain-circuit" class="w-4 h-4"></i>
-            <span>Socratic Concept Coach (FR-3)</span>
-          </div>
-          <h2 class="text-xl font-bold text-white">Active Recall & Socratic Learning Center</h2>
-          <p class="text-xs text-slate-300">
-            Reinforce mechanistic concepts through active retrieval. The Socratic Coach guides your thinking without ghostwriting or providing direct answers.
-          </p>
-        </div>
-
-        <!-- Coursework Selector for Study Hall -->
-        <div class="flex items-center space-x-2">
-          <label class="text-xs text-slate-300 font-semibold">Active Subject:</label>
-          <select id="select-studyhall-asg" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500 transition">
-            <!-- Dynamically populated assignment options -->
-          </select>
-        </div>
-      </div>
-
-      <!-- Mode Switcher Tabs -->
-      <div class="flex items-center p-1 rounded-2xl bg-slate-900 border border-slate-800 text-xs w-fit">
-        <button id="tab-btn-flashcards" class="study-tab-btn active px-4 py-2 rounded-xl font-semibold bg-emerald-600 text-white transition flex items-center space-x-1.5">
-          <i data-lucide="rotate-3d" class="w-4 h-4"></i>
-          <span>Active Recall (3D Cards)</span>
-        </button>
-        <button id="tab-btn-quizzes" class="study-tab-btn px-4 py-2 rounded-xl font-semibold text-slate-400 hover:text-white transition flex items-center space-x-1.5">
-          <i data-lucide="check-square" class="w-4 h-4"></i>
-          <span>Diagnostic Mastery Quiz</span>
-        </button>
-        <button id="tab-btn-unstuck" class="study-tab-btn px-4 py-2 rounded-xl font-semibold text-slate-400 hover:text-white transition flex items-center space-x-1.5">
-          <i data-lucide="shield-check" class="w-4 h-4"></i>
-          <span>Socratic Coach 🛡️</span>
-        </button>
-      </div>
-
-      <!-- TAB 1: 3D Active Recall Flashcards -->
-      <div id="tab-content-flashcards" class="study-tab-content glass-panel rounded-2xl p-6 border border-slate-800 space-y-4">
-        <div class="flex items-center justify-between text-xs text-slate-400">
-          <span id="card-counter" class="font-mono font-semibold text-slate-200">Card 1 of 2</span>
-          <div class="flex items-center space-x-2">
-            <span class="text-[11px] text-emerald-400">Click card to reveal mechanistic explanation</span>
-            <span id="card-mastery-badge" class="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">Mastery: Level 1</span>
-          </div>
-        </div>
-
-        <!-- 3D Flashcard Scene -->
-        <div class="flashcard-scene max-w-2xl mx-auto">
-          <div id="active-flashcard" class="flashcard-card">
-            <!-- Front Face -->
-            <div class="flashcard-face bg-gradient-to-br from-slate-900 to-slate-950 p-6 border border-emerald-500/30 shadow-2xl">
-              <div class="flex items-center justify-between text-xs">
-                <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                  Active Retrieval Prompt (Front)
-                </span>
-                <i data-lucide="rotate-3d" class="w-4 h-4 text-slate-400"></i>
+        <!-- Focus Studio & Priority Queue -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          
+          <!-- Pomodoro Studio & Pink Noise (5 cols) -->
+          <div class="lg:col-span-5 saas-card p-6 space-y-5">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div class="flex items-center space-x-2">
+                <i data-lucide="timer" class="w-4 h-4 text-indigo-600"></i>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Pomodoro Focus Timer</h3>
               </div>
-              <div class="my-auto py-6">
-                <p id="card-front-text" class="text-sm md:text-base font-medium text-slate-100 leading-relaxed text-center">
-                  Loading retrieval prompt...
-                </p>
-              </div>
-              <div class="text-[11px] text-slate-500 text-center flex items-center justify-center space-x-1">
-                <i data-lucide="mouse-pointer" class="w-3.5 h-3.5"></i>
-                <span>Tap or click anywhere to flip</span>
+              
+              <!-- Focus vs Short Break Toggle Pills -->
+              <div class="flex p-0.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px]">
+                <button id="btn-mode-focus" class="pomodoro-mode-btn active px-2.5 py-1 rounded-md transition font-semibold">
+                  Focus (25m)
+                </button>
+                <button id="btn-mode-break" class="pomodoro-mode-btn px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition font-semibold">
+                  Break (5m)
+                </button>
               </div>
             </div>
 
-            <!-- Back Face -->
-            <div class="flashcard-face flashcard-face-back bg-gradient-to-br from-slate-900 via-slate-950 to-emerald-950/30 p-6 border border-emerald-500/60 shadow-2xl">
-              <div class="flex items-center justify-between text-xs">
-                <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                  Mechanistic Explanation (Back)
-                </span>
-                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+            <!-- Digital Timer Display -->
+            <div class="text-center py-6 bg-slate-50 rounded-2xl border border-slate-200">
+              <div id="pomodoro-timer" class="font-mono text-5xl font-extrabold text-slate-900 tracking-wider my-1">
+                25:00
               </div>
-              <div class="my-auto py-4 overflow-y-auto max-h-48">
-                <p id="card-back-text" class="text-xs md:text-sm text-slate-200 leading-relaxed">
-                  Loading explanation...
-                </p>
+              <span id="pomodoro-state-label" class="text-[11px] uppercase tracking-wider font-semibold text-indigo-700">
+                Deep Work Sprint
+              </span>
+            </div>
+
+            <!-- Timer Actions -->
+            <div class="flex items-center space-x-2">
+              <button id="btn-pomodoro-toggle" class="flex-1 py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center justify-center space-x-1.5 transition shadow-sm active:scale-[0.99]">
+                <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+                <span id="pomodoro-btn-label">Start Focus Sprint</span>
+              </button>
+              <button id="btn-pomodoro-reset" class="py-2.5 px-3.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs transition shadow-sm" title="Reset Timer">
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <!-- Pink Noise Sound Studio -->
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                  <i data-lucide="headphones" class="w-4 h-4 text-indigo-600"></i>
+                  <span class="text-xs font-bold text-slate-800">Algorithmic Pink Noise (1/f)</span>
+                </div>
+                <div id="sound-indicator" class="hidden items-center space-x-0.5 h-4">
+                  <span class="sound-bar h-2"></span>
+                  <span class="sound-bar h-3"></span>
+                  <span class="sound-bar h-2.5"></span>
+                  <span class="sound-bar h-4"></span>
+                </div>
               </div>
-              <div class="flex items-center justify-between pt-2 border-t border-slate-800 text-xs">
-                <span class="text-slate-400 text-[11px]">How did your retrieval feel?</span>
-                <div class="flex space-x-2">
-                  <button id="btn-card-struggled" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-red-300 text-xs font-medium transition">
-                    Again (Review)
-                  </button>
-                  <button id="btn-card-mastered" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition">
-                    Mastered (+1)
-                  </button>
+
+              <p class="text-[11px] text-slate-500 leading-relaxed">
+                Synthesized live via the browser's native Web Audio API to mask domestic distraction and enhance cognitive focus.
+              </p>
+
+              <div class="flex items-center justify-between pt-1 text-xs">
+                <button id="btn-toggle-noise" class="px-3.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-medium flex items-center space-x-1.5 transition shadow-sm">
+                  <i data-lucide="volume-2" class="w-3.5 h-3.5 text-indigo-600"></i>
+                  <span id="noise-label">Play Pink Noise</span>
+                </button>
+
+                <div class="flex items-center space-x-1.5 text-slate-500 text-[11px]">
+                  <span>Vol:</span>
+                  <input type="range" id="noise-vol-slider" min="0" max="1" step="0.05" value="0.25" class="w-20 accent-indigo-600">
                 </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- Navigation Controls -->
-        <div class="flex items-center justify-between max-w-2xl mx-auto pt-2">
-          <button id="btn-prev-card" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium flex items-center space-x-1.5 transition">
-            <i data-lucide="chevron-left" class="w-4 h-4"></i>
-            <span>Previous Card</span>
-          </button>
-          <button id="btn-next-card" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium flex items-center space-x-1.5 transition">
-            <span>Next Card</span>
-            <i data-lucide="chevron-right" class="w-4 h-4"></i>
-          </button>
-        </div>
-      </div>
-
-      <!-- TAB 2: Diagnostic Mastery Quiz -->
-      <div id="tab-content-quizzes" class="study-tab-content hidden glass-panel rounded-2xl p-6 border border-slate-800 space-y-4">
-        <div class="p-5 rounded-xl bg-slate-900/90 border border-slate-800 max-w-3xl mx-auto space-y-4">
-          <div class="flex items-center justify-between">
-            <span class="text-[10px] font-mono text-cyan-400 uppercase tracking-wider font-semibold">Diagnostic Retrieval Check</span>
-            <span id="quiz-question-counter" class="text-xs text-slate-400 font-mono">Question 1 of 1</span>
-          </div>
-
-          <h3 id="quiz-question-text" class="text-sm md:text-base font-bold text-slate-100 leading-snug">
-            Question text loading...
-          </h3>
-
-          <div id="quiz-options-container" class="space-y-2.5">
-            <!-- Dynamically populated options -->
-          </div>
-
-          <!-- Immediate Pedagogical Feedback Area -->
-          <div id="quiz-feedback-box" class="hidden p-4 rounded-xl border text-xs leading-relaxed transition-all">
-            <!-- Feedback injected here -->
-          </div>
-        </div>
-      </div>
-
-      <!-- TAB 3: Socratic Unstuck Assistant -->
-      <div id="tab-content-unstuck" class="study-tab-content hidden glass-panel rounded-2xl p-6 border border-slate-800 space-y-4">
-        <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 flex items-start space-x-2.5">
-          <i data-lucide="shield-check" class="w-5 h-5 text-amber-400 shrink-0 mt-0.5"></i>
-          <div>
-            <span class="font-bold">Academic Integrity Guardrail Active:</span>
-            The Socratic Coach will never generate completed answers, ghostwrite essays, or solve homework problems directly.
-            It provides guided questions, conceptual frameworks, and analogies to build your executive function!
-          </div>
-        </div>
-
-        <!-- Chat History -->
-        <div id="socratic-chat-history" class="h-64 overflow-y-auto space-y-3 p-4 rounded-xl bg-slate-950/80 border border-slate-800 text-xs">
-          <div class="chat-bubble-agent p-3.5 rounded-xl max-w-[85%] space-y-1">
-            <div class="flex items-center space-x-1.5 text-cyan-400 font-bold text-[11px]">
-              <i data-lucide="bot" class="w-3.5 h-3.5"></i>
-              <span>Socratic Concept Coach</span>
-            </div>
-            <p class="text-slate-200">
-              Welcome! Which step, document, or mathematical equation are you stuck on right now? Share what you've tried so far, and I'll give you a guiding framework to crack it yourself.
-            </p>
-          </div>
-        </div>
-
-        <!-- Chat Input -->
-        <form id="form-socratic-chat" class="flex space-x-2">
-          <input type="text" id="input-socratic-msg" placeholder="Ask for guidance on a concept, formula, or document perspective..."
-            class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-500 transition">
-          <button type="submit" class="px-5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center space-x-1.5 transition">
-            <span>Ask Coach</span>
-            <i data-lucide="send" class="w-3.5 h-3.5"></i>
-          </button>
-        </form>
-      </div>
-
-    </section>
-
-    <!-- ============================================================ -->
-    <!-- VIEW 5: DAILY STANDUP & FOCUS ZONE (STANDUP COACH - FEATURE 4) -->
-    <!-- ============================================================ -->
-    <section id="view-standup" class="app-view hidden space-y-6">
-      
-      <!-- Standup Header & Summary Banner -->
-      <div class="glass-panel rounded-2xl p-5 border border-slate-800 bg-gradient-to-r from-slate-900 via-purple-950/30 to-slate-900">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-          <div class="space-y-1">
-            <div class="flex items-center space-x-2 text-purple-400 font-bold text-xs uppercase tracking-wider">
-              <i data-lucide="flag" class="w-4 h-4"></i>
-              <span>Standup Coach & Execution Engine (FR-4)</span>
-            </div>
-            <h2 class="text-xl font-bold text-white">Daily Evening Standup & Pomodoro Sprint</h2>
-            <p class="text-xs text-slate-300">
-              Complete tonight's priority micro-tasks, run structured 25m Pomodoro sprints with 5m breaks, and mask distractions with algorithmic binaural pink noise.
-            </p>
-          </div>
-
-          <!-- Standup Metric Cards -->
-          <div class="flex items-center space-x-3 text-xs">
-            <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 text-center min-w-[100px]">
-              <span class="text-[10px] uppercase font-semibold text-slate-400 block">Tonight Focus</span>
-              <span class="text-base font-bold text-cyan-300" id="standup-minutes">75 mins</span>
-              <span class="text-[9px] text-slate-400 block">+ 10m breaks</span>
-            </div>
-            <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 text-center min-w-[100px]">
-              <span class="text-[10px] uppercase font-semibold text-slate-400 block">Est. Wrap-Up</span>
-              <span class="text-base font-bold text-emerald-400" id="standup-wraptime">8:15 PM</span>
-              <span class="text-[9px] text-emerald-500/80 block">✓ Sleep safe</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Focus Engine Grid: Pomodoro + Binaural Noise (Left) & Priority Queue (Right) -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        <!-- Integrated Pomodoro & Pink Noise Studio (5 cols) -->
-        <div class="lg:col-span-5 glass-panel rounded-2xl p-5 border border-slate-800 space-y-4">
-          <div class="flex items-center justify-between pb-2 border-b border-slate-800">
-            <div class="flex items-center space-x-2">
-              <i data-lucide="timer" class="w-5 h-5 text-purple-400"></i>
-              <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">Pomodoro Focus Timer</h3>
-            </div>
-            
-            <!-- Focus vs Short Break Toggle Pills -->
-            <div class="flex p-0.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px]">
-              <button id="btn-mode-focus" class="pomodoro-mode-btn active px-2.5 py-1 rounded-md transition font-semibold">
-                Focus (25m)
-              </button>
-              <button id="btn-mode-break" class="pomodoro-mode-btn px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition font-semibold">
-                Break (5m)
-              </button>
-            </div>
-          </div>
-
-          <!-- Digital Timer Display -->
-          <div class="text-center py-4 bg-slate-950/80 rounded-2xl border border-slate-800/80 shadow-inner">
-            <div id="pomodoro-timer" class="font-mono text-5xl font-extrabold text-purple-300 tracking-wider my-1">
-              25:00
-            </div>
-            <span id="pomodoro-state-label" class="text-[11px] uppercase tracking-wider font-semibold text-purple-400/80">
-              Deep Work Sprint
-            </span>
-          </div>
-
-          <!-- Timer Actions -->
-          <div class="flex items-center space-x-2">
-            <button id="btn-pomodoro-toggle" class="flex-1 py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold flex items-center justify-center space-x-1.5 transition active:scale-[0.99]">
-              <i data-lucide="play" class="w-4 h-4 fill-current"></i>
-              <span id="pomodoro-btn-label">Start Focus Sprint</span>
-            </button>
-            <button id="btn-pomodoro-reset" class="py-2.5 px-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition" title="Reset Timer">
-              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-            </button>
-          </div>
-
-          <!-- Web Audio Binaural Pink Noise Studio -->
-          <div class="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-3">
-            <div class="flex items-center justify-between">
+          <!-- Priority Queue Checklist (7 cols) -->
+          <div class="lg:col-span-7 saas-card p-6 space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
               <div class="flex items-center space-x-2">
-                <i data-lucide="headphones" class="w-4 h-4 text-cyan-400"></i>
-                <span class="text-xs font-bold text-slate-200">Algorithmic Pink Noise (1/f)</span>
+                <i data-lucide="list-todo" class="w-4 h-4 text-indigo-600"></i>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Tonight's Scheduled Micro-Tasks</h3>
               </div>
-              <div id="sound-indicator" class="hidden items-center space-x-0.5 h-4">
-                <span class="sound-bar h-2"></span>
-                <span class="sound-bar h-3"></span>
-                <span class="sound-bar h-2.5"></span>
-                <span class="sound-bar h-4"></span>
-              </div>
+              <span class="text-[11px] text-indigo-700 font-semibold">+30 XP per task</span>
             </div>
 
-            <p class="text-[11px] text-slate-400 leading-relaxed">
-              Synthesized locally via the native Web Audio API to mask ambient noise and enhance dopamine-driven task concentration.
-            </p>
+            <div id="priority-queue-list" class="space-y-2.5">
+              <!-- Dynamically populated tonight tasks -->
+            </div>
 
-            <div class="flex items-center justify-between pt-1 text-xs">
-              <button id="btn-toggle-noise" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-medium flex items-center space-x-1.5 transition">
-                <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
-                <span id="noise-label">Play Pink Noise</span>
-              </button>
-
-              <div class="flex items-center space-x-1.5 text-slate-400 text-[11px]">
-                <span>Vol:</span>
-                <input type="range" id="noise-vol-slider" min="0" max="1" step="0.05" value="0.25" class="w-20 accent-cyan-400">
-              </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500 flex items-center justify-between">
+              <span>💡 <strong>XP Integrity:</strong> XP is awarded strictly once per micro-task. Retoggling completed tasks does not inflate student XP scores.</span>
             </div>
           </div>
+
         </div>
 
-        <!-- Tonight's Priority Focus Queue (7 cols) -->
-        <div class="lg:col-span-7 glass-panel rounded-2xl p-5 border border-slate-800 space-y-4">
-          <div class="flex items-center justify-between pb-2 border-b border-slate-800">
-            <div class="flex items-center space-x-2">
-              <i data-lucide="list-todo" class="w-5 h-5 text-cyan-400"></i>
-              <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">Tonight's Scheduled Micro-Tasks</h3>
+      </section>
+
+      <!-- ============================================================ -->
+      <!-- VIEW 6: SWARM MONITOR & TELEMETRY (DEDICATED SECTION) -->
+      <!-- ============================================================ -->
+      <section id="view-swarm" class="app-view hidden space-y-6">
+        
+        <!-- Swarm Monitor Header -->
+        <div class="saas-card p-6 flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1 max-w-xl">
+            <div class="flex items-center space-x-2 text-indigo-700 text-xs font-bold uppercase tracking-wider">
+              <i data-lucide="network" class="w-4 h-4"></i>
+              <span>Multi-Agent Swarm Telemetry Hub</span>
             </div>
-            <span class="text-[11px] text-cyan-400 font-semibold">+30 XP per task</span>
-          </div>
-
-          <div id="priority-queue-list" class="space-y-2.5">
-            <!-- Dynamically populated tonight tasks -->
-          </div>
-
-          <div class="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800/80 text-[11px] text-slate-400 flex items-center justify-between">
-            <span>💡 <strong>XP Integrity Rule:</strong> XP is awarded strictly once per micro-task. Retoggling completed tasks does not inflate student scores.</span>
-          </div>
-        </div>
-
-      </div>
-
-    </section>
-
-  </main>
-
-  <!-- ============================================================ -->
-  <!-- EVALUATOR SWARM MONITOR DRAWER / MODAL (FEATURE 5) -->
-  <!-- ============================================================ -->
-  <div id="swarm-monitor-overlay" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-6">
-    <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
-      
-      <!-- Monitor Header -->
-      <div class="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between bg-slate-950/90">
-        <div class="flex items-center space-x-3">
-          <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-600 to-indigo-600 flex items-center justify-center">
-            <i data-lucide="network" class="w-5 h-5 text-white"></i>
-          </div>
-          <div>
-            <div class="flex items-center space-x-2">
-              <h2 class="text-sm sm:text-base font-bold text-white">Evaluator Swarm Monitor & Telemetry Bus</h2>
-              <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                Swarm Live
-              </span>
-            </div>
-            <p class="text-[11px] text-slate-400" id="monitor-engine-label">
+            <h2 class="text-xl font-bold text-slate-900 tracking-tight">Autonomous 4-Agent Pipeline & Telemetry</h2>
+            <p class="text-xs text-slate-600" id="monitor-engine-label">
               Engine: Local Heuristic Knowledge Base (Deterministic High-School Domain Rules)
             </p>
           </div>
-        </div>
 
-        <button id="btn-close-swarm-monitor" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-
-      <!-- Scrollable Monitor Body -->
-      <div class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
-        
-        <!-- 4 Specialized Agents Visual Topology -->
-        <div>
-          <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-3 flex items-center space-x-2">
-            <i data-lucide="git-commit" class="w-4 h-4 text-cyan-400"></i>
-            <span>4-Agent Sequential Pipeline Topology</span>
-          </h3>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            
-            <!-- Agent 1: Task Architect -->
-            <div id="node-architect" class="agent-node bg-slate-950 rounded-2xl p-4 border border-slate-800 transition-all">
-              <div class="flex items-center justify-between mb-2">
-                <div class="flex items-center space-x-2">
-                  <div class="p-1.5 rounded-lg bg-cyan-500/10 text-cyan-400">
-                    <i data-lucide="layers" class="w-4 h-4"></i>
-                  </div>
-                  <h4 class="text-xs font-bold text-slate-200">1. Task Architect</h4>
-                </div>
-                <span class="node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">IDLE</span>
-              </div>
-              <p class="text-[11px] text-slate-400 leading-snug">Deconstructs raw prompts into atomic 15–35m tasks & flags pedagogical pitfalls.</p>
-            </div>
-
-            <!-- Agent 2: Temporal Strategist -->
-            <div id="node-strategist" class="agent-node bg-slate-950 rounded-2xl p-4 border border-slate-800 transition-all">
-              <div class="flex items-center justify-between mb-2">
-                <div class="flex items-center space-x-2">
-                  <div class="p-1.5 rounded-lg bg-amber-500/10 text-amber-400">
-                    <i data-lucide="calendar" class="w-4 h-4"></i>
-                  </div>
-                  <h4 class="text-xs font-bold text-slate-200">2. Temporal Strategist</h4>
-                </div>
-                <span class="node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">IDLE</span>
-              </div>
-              <p class="text-[11px] text-slate-400 leading-snug">Extracurricular balancing, anti-cramming, and hard bedtime enforcement.</p>
-            </div>
-
-            <!-- Agent 3: Concept Coach -->
-            <div id="node-coach" class="agent-node bg-slate-950 rounded-2xl p-4 border border-slate-800 transition-all">
-              <div class="flex items-center justify-between mb-2">
-                <div class="flex items-center space-x-2">
-                  <div class="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
-                    <i data-lucide="brain-circuit" class="w-4 h-4"></i>
-                  </div>
-                  <h4 class="text-xs font-bold text-slate-200">3. Concept Coach</h4>
-                </div>
-                <span class="node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">IDLE</span>
-              </div>
-              <p class="text-[11px] text-slate-400 leading-snug">Synthesizes 3D flashcards, diagnostic MCQs & Socratic scaffolding.</p>
-            </div>
-
-            <!-- Agent 4: Standup Coach -->
-            <div id="node-standup" class="agent-node bg-slate-950 rounded-2xl p-4 border border-slate-800 transition-all">
-              <div class="flex items-center justify-between mb-2">
-                <div class="flex items-center space-x-2">
-                  <div class="p-1.5 rounded-lg bg-purple-500/10 text-purple-400">
-                    <i data-lucide="flag" class="w-4 h-4"></i>
-                  </div>
-                  <h4 class="text-xs font-bold text-slate-200">4. Standup Coach</h4>
-                </div>
-                <span class="node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">IDLE</span>
-              </div>
-              <p class="text-[11px] text-slate-400 leading-snug">Prepares tonight's priority queue, Pomodoro sprints & XP ledger.</p>
-            </div>
-
+          <div class="flex items-center space-x-2">
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span>
+              Swarm Ready
+            </span>
           </div>
         </div>
 
-        <!-- Live Telemetry Stream Terminal -->
-        <div class="rounded-2xl terminal-stream p-4 border border-slate-800 space-y-2">
-          <div class="flex items-center justify-between pb-2 border-b border-slate-800/80 text-[11px] text-slate-400">
+        <!-- 4 Specialized Agents Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          
+          <!-- Agent 1: Task Architect -->
+          <div id="node-architect" class="agent-node p-5 space-y-2 shadow-sm">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center space-x-2">
+                <div class="p-2 rounded-lg bg-indigo-50 text-indigo-600">
+                  <i data-lucide="layers" class="w-4 h-4"></i>
+                </div>
+                <h4 class="text-xs font-bold text-slate-900">1. Task Architect</h4>
+              </div>
+              <span class="node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">IDLE</span>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+              Deconstructs raw prompts into sequenced 15–35m tasks and identifies course-specific pedagogical pitfalls.
+            </p>
+          </div>
+
+          <!-- Agent 2: Temporal Strategist -->
+          <div id="node-strategist" class="agent-node p-5 space-y-2 shadow-sm">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center space-x-2">
+                <div class="p-2 rounded-lg bg-amber-50 text-amber-600">
+                  <i data-lucide="calendar" class="w-4 h-4"></i>
+                </div>
+                <h4 class="text-xs font-bold text-slate-900">2. Temporal Strategist</h4>
+              </div>
+              <span class="node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">IDLE</span>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+              Balances tasks around athletics, clubs, and dinner; strictly enforces the 10:30 PM bedtime boundary.
+            </p>
+          </div>
+
+          <!-- Agent 3: Concept Coach -->
+          <div id="node-coach" class="agent-node p-5 space-y-2 shadow-sm">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center space-x-2">
+                <div class="p-2 rounded-lg bg-emerald-50 text-emerald-600">
+                  <i data-lucide="brain-circuit" class="w-4 h-4"></i>
+                </div>
+                <h4 class="text-xs font-bold text-slate-900">3. Concept Coach</h4>
+              </div>
+              <span class="node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">IDLE</span>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+              Synthesizes 3D flashcards, diagnostic MCQs with explanations, and maintains Socratic anti-cheating guardrails.
+            </p>
+          </div>
+
+          <!-- Agent 4: Standup Coach -->
+          <div id="node-standup" class="agent-node p-5 space-y-2 shadow-sm">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center space-x-2">
+                <div class="p-2 rounded-lg bg-purple-50 text-purple-600">
+                  <i data-lucide="flag" class="w-4 h-4"></i>
+                </div>
+                <h4 class="text-xs font-bold text-slate-900">4. Standup Coach</h4>
+              </div>
+              <span class="node-badge text-[9px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">IDLE</span>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+              Prepares tonight's priority focus queue, runs Pomodoro sprints with pink noise, and tracks XP & streak progression.
+            </p>
+          </div>
+
+        </div>
+
+        <!-- Telemetry Log Terminal (Expandable & Readable) -->
+        <div class="terminal-stream p-5 border border-slate-800 space-y-3 shadow-md">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-800 text-[11px] text-slate-400">
             <div class="flex items-center space-x-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-red-500/80"></span>
-              <span class="w-2.5 h-2.5 rounded-full bg-amber-500/80"></span>
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/80"></span>
-              <span class="font-mono text-slate-400 ml-2">telemetry@scholarflow-swarm:~$ live-telemetry --honest</span>
+              <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+              <span class="font-mono text-slate-300 ml-2">telemetry@scholarflow-swarm:~$ live-telemetry --honest</span>
             </div>
             <button id="btn-clear-telemetry" class="hover:text-slate-200 transition text-[10px] font-mono">
               [clear logs]
             </button>
           </div>
 
-          <div id="telemetry-stream-feed" class="h-56 overflow-y-auto space-y-1.5 font-mono text-[11px] text-slate-300 pr-1">
-            <div class="text-slate-500 italic">[Swarm Initialized] 4 specialized agents standing by. Run any high-school preset or custom prompt to stream execution telemetry.</div>
+          <div id="telemetry-stream-feed" class="h-80 overflow-y-auto space-y-2 font-mono text-[11px] text-slate-300 pr-2">
+            <div class="text-slate-500 italic">[Swarm Initialized] 4 specialized agents standing by. Select an AP preset or enter a custom prompt to observe real-time agent execution telemetry.</div>
           </div>
         </div>
 
-      </div>
+      </section>
 
-      <!-- Monitor Footer -->
-      <div class="p-4 bg-slate-950/80 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
-        <span>Transparent Telemetry: Real application events and stage handoffs.</span>
-        <button id="btn-close-swarm-monitor-bottom" class="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-medium transition">
-          Close Monitor
-        </button>
-      </div>
-
-    </div>
+    </main>
   </div>
 
   <!-- ============================================================ -->
   <!-- MODAL: ADD EXTRACURRICULAR COMMITMENT -->
   <!-- ============================================================ -->
-  <div id="modal-add-ec" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between pb-2 border-b border-slate-800">
-        <h3 class="text-sm font-bold text-white flex items-center space-x-2">
-          <i data-lucide="plus-circle" class="w-4 h-4 text-cyan-400"></i>
+  <div id="modal-add-ec" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="text-sm font-bold text-slate-900 flex items-center space-x-2">
+          <i data-lucide="plus-circle" class="w-4 h-4 text-indigo-600"></i>
           <span>Add Extracurricular Commitment</span>
         </h3>
-        <button class="btn-close-modal text-slate-400 hover:text-white" data-modal="modal-add-ec">
+        <button class="btn-close-modal text-slate-400 hover:text-slate-700" data-modal="modal-add-ec">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
 
-      <form id="form-add-ec" class="space-y-3 text-xs">
+      <form id="form-add-ec" class="space-y-3.5 text-xs">
         <div>
-          <label class="block font-semibold text-slate-300 mb-1">Commitment Name</label>
-          <input type="text" id="ec-name" required placeholder="e.g. Marching Band Practice, Debate Team, Part-time Job"
-            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
+          <label class="block font-semibold text-slate-700 mb-1">Commitment Name</label>
+          <input type="text" id="ec-name" required placeholder="e.g. Varsity Track Practice, Robotics Club, Family Dinner"
+            class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm">
         </div>
 
         <div>
-          <label class="block font-semibold text-slate-300 mb-1">Day of the Week</label>
-          <select id="ec-day" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
+          <label class="block font-semibold text-slate-700 mb-1">Day of the Week</label>
+          <select id="ec-day" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm">
             <option value="1">Monday</option>
             <option value="2">Tuesday</option>
             <option value="3">Wednesday</option>
@@ -959,18 +1029,18 @@
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block font-semibold text-slate-300 mb-1">Start Time</label>
-            <input type="time" id="ec-start" required value="15:30" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
+            <label class="block font-semibold text-slate-700 mb-1">Start Time</label>
+            <input type="time" id="ec-start" required value="15:30" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm">
           </div>
           <div>
-            <label class="block font-semibold text-slate-300 mb-1">End Time</label>
-            <input type="time" id="ec-end" required value="17:00" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
+            <label class="block font-semibold text-slate-700 mb-1">End Time</label>
+            <input type="time" id="ec-end" required value="17:00" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm">
           </div>
         </div>
 
         <div>
-          <label class="block font-semibold text-slate-300 mb-1">Category</label>
-          <select id="ec-cat" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
+          <label class="block font-semibold text-slate-700 mb-1">Category</label>
+          <select id="ec-cat" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm">
             <option value="Athletics">Athletics</option>
             <option value="Club">Club / Activity</option>
             <option value="Routine">Family / Routine</option>
@@ -978,8 +1048,8 @@
           </select>
         </div>
 
-        <div class="flex justify-end space-x-2 pt-3 border-t border-slate-800">
-          <button type="submit" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-semibold">
+        <div class="flex justify-end space-x-2 pt-3 border-t border-slate-100">
+          <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm transition">
             Save Commitment
           </button>
         </div>
@@ -990,33 +1060,33 @@
   <!-- ============================================================ -->
   <!-- MODAL: BEDTIME & SCHEDULE SETTINGS -->
   <!-- ============================================================ -->
-  <div id="modal-schedule" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+  <div id="modal-schedule" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
         <div class="flex items-center space-x-2">
-          <i data-lucide="moon" class="w-5 h-5 text-amber-400"></i>
-          <h3 class="text-sm font-bold text-white">Bedtime Defense Configuration (FR-2)</h3>
+          <i data-lucide="moon" class="w-4 h-4 text-amber-500"></i>
+          <h3 class="text-sm font-bold text-slate-900">Bedtime Defense Configuration</h3>
         </div>
-        <button class="btn-close-modal text-slate-400 hover:text-white" data-modal="modal-schedule">
+        <button class="btn-close-modal text-slate-400 hover:text-slate-700" data-modal="modal-schedule">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
 
-      <div class="space-y-3 text-xs">
+      <div class="space-y-3.5 text-xs">
         <div>
-          <label class="block font-semibold text-slate-300 mb-1">Target Bedtime Hard Stop</label>
-          <input type="time" id="setting-bedtime" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
-          <p class="text-[11px] text-slate-400 mt-1">The Temporal Strategist strictly prevents homework micro-tasks from being scheduled past this hour.</p>
+          <label class="block font-semibold text-slate-700 mb-1">Target Bedtime Hard Stop</label>
+          <input type="time" id="setting-bedtime" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm">
+          <p class="text-[11px] text-slate-500 mt-1">The Temporal Strategist strictly prevents homework micro-tasks from being scheduled past this hour.</p>
         </div>
 
         <div>
-          <label class="block font-semibold text-slate-300 mb-1">After-School Study Start Time</label>
-          <input type="time" id="setting-starttime" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
+          <label class="block font-semibold text-slate-700 mb-1">After-School Study Start Time</label>
+          <input type="time" id="setting-starttime" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm">
         </div>
       </div>
 
-      <div class="flex justify-end space-x-2 pt-3 border-t border-slate-800">
-        <button id="btn-save-schedule" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold">
+      <div class="flex justify-end space-x-2 pt-3 border-t border-slate-100">
+        <button id="btn-save-schedule" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm transition">
           Update Bedtime Defense
         </button>
       </div>
@@ -1026,40 +1096,40 @@
   <!-- ============================================================ -->
   <!-- MODAL: DUAL ENGINE & API SETTINGS -->
   <!-- ============================================================ -->
-  <div id="modal-settings" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+  <div id="modal-settings" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
         <div class="flex items-center space-x-2">
-          <i data-lucide="sparkles" class="w-5 h-5 text-amber-400"></i>
-          <h3 class="text-sm font-bold text-white">Dual Engine Configuration (NFR-3)</h3>
+          <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+          <h3 class="text-sm font-bold text-slate-900">Dual Engine Configuration</h3>
         </div>
-        <button class="btn-close-modal text-slate-400 hover:text-white" data-modal="modal-settings">
+        <button class="btn-close-modal text-slate-400 hover:text-slate-700" data-modal="modal-settings">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
 
-      <div class="space-y-3 text-xs">
-        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+      <div class="space-y-3.5 text-xs">
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
           <div class="flex items-center justify-between font-semibold">
-            <span class="text-emerald-400">✓ Default: Local Heuristic Knowledge Base</span>
-            <span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded">Active</span>
+            <span class="text-emerald-700 font-bold">✓ Default: Local Heuristic Knowledge Base</span>
+            <span class="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-medium">Active</span>
           </div>
-          <p class="text-[11px] text-slate-400 leading-relaxed">
+          <p class="text-[11px] text-slate-500 leading-relaxed">
             100% offline, zero-cost, instant cognitive deconstruction with built-in high-school AP knowledge bases (APUSH, AP Bio, AP Calc, AP Lit) and rule-based NLP decomposition.
           </p>
         </div>
 
         <div>
-          <label class="block font-semibold text-slate-300 mb-1">Optional: Google Gemini API Key</label>
-          <input type="password" id="setting-gemini-key" placeholder="AIzaSy..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono text-xs">
-          <p class="text-[11px] text-slate-400 mt-1">
-            Enables live Gemini 2.5 Flash inference for arbitrary custom assignments. Stored strictly in your browser's local storage (NFR-2).
+          <label class="block font-semibold text-slate-700 mb-1">Optional: Google Gemini API Key</label>
+          <input type="password" id="setting-gemini-key" placeholder="AIzaSy..." class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-900 font-mono text-xs focus:outline-none focus:border-indigo-600 transition shadow-sm">
+          <p class="text-[11px] text-slate-500 mt-1">
+            Enables live Gemini 2.5 Flash inference for arbitrary custom assignments. Stored strictly in your browser's local storage.
           </p>
         </div>
       </div>
 
-      <div class="flex justify-end space-x-2 pt-3 border-t border-slate-800">
-        <button id="btn-save-settings" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold">
+      <div class="flex justify-end space-x-2 pt-3 border-t border-slate-100">
+        <button id="btn-save-settings" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm transition">
           Save Engine Settings
         </button>
       </div>
