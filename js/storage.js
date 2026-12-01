@@ -9,8 +9,128 @@ const STORAGE_KEYS = {
   ASSIGNMENTS: 'scholarflow_assignments',
   CONSTRAINTS: 'scholarflow_constraints',
   TELEMETRY: 'scholarflow_telemetry',
-  SETTINGS: 'scholarflow_settings'
+  SETTINGS: 'scholarflow_settings',
+  FLASHCARD_SETS: 'scholarflow_flashcard_sets'
 };
+
+const DEFAULT_FLASHCARD_SETS = [
+  {
+    id: 'fcset-photosynthesis',
+    title: 'Photosynthesis & Cellular Energetics',
+    subject: 'bio',
+    topic: 'Photosynthesis',
+    details: 'Light-dependent reactions, Calvin cycle, ATP, NADPH, chloroplasts, Rubisco',
+    difficulty: 'Intermediate',
+    cardCount: 10,
+    createdAt: new Date().toISOString(),
+    engineType: 'Local Heuristic Knowledge Engine',
+    cards: [
+      {
+        id: 'fc-photo-1',
+        retrievalPrompt: 'Where do the light-dependent reactions take place, and what are their primary chemical inputs and outputs?',
+        mechanisticExplanation: 'They occur across the thylakoid membrane within chloroplasts. Inputs: Light energy and H2O (plus NADP+ and ADP). Outputs: O2 (byproduct of water photolysis), ATP (via photophosphorylation), and NADPH (reducing power for the Calvin cycle).',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-photo-2',
+        retrievalPrompt: 'How does Photosystem II replace the electrons excited and lost by its reaction center P680 chlorophyll?',
+        mechanisticExplanation: 'The oxygen-evolving complex of Photosystem II oxidizes water molecules (photolysis): 2 H2O -> 4 H+ + 4 e- + O2. These electrons reduce P680+ back to its ground state, releasing protons into the thylakoid lumen and molecular oxygen into the atmosphere.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-photo-3',
+        retrievalPrompt: 'What establishes the proton gradient across the thylakoid membrane, and how is it harnessed?',
+        mechanisticExplanation: 'Protons accumulate in the thylakoid lumen through water photolysis and the cytochrome b6f complex pumping H+ from the stroma. This electrochemical proton-motive force drives protons through ATP synthase into the stroma, synthesizing ATP (chemiosmosis).',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-photo-4',
+        retrievalPrompt: 'What is the role of Ferredoxin-NADP+ reductase (FNR) in the light reactions?',
+        mechanisticExplanation: 'FNR transfers electrons from reduced ferredoxin at the end of the Photosystem I electron transport chain to NADP+, reducing it to NADPH on the stromal side of the membrane.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-photo-5',
+        retrievalPrompt: 'Where does the Calvin cycle occur, and why are ATP and NADPH required from the light reactions?',
+        mechanisticExplanation: 'The Calvin cycle takes place in the stroma. ATP provides energy for phosphorylation of 3-phosphoglycerate (3-PGA) and regeneration of ribulose 1,5-bisphosphate (RuBP). NADPH supplies high-energy electrons to reduce 1,3-bisphosphoglycerate to G3P.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-photo-6',
+        retrievalPrompt: 'Explain the carbon fixation step catalyzed by the enzyme Rubisco.',
+        mechanisticExplanation: 'Ribulose-1,5-bisphosphate carboxylase-oxygenase (Rubisco) catalyzes the covalent attachment of one CO2 molecule to a 5-carbon RuBP, forming an unstable 6-carbon intermediate that immediately splits into two 3-carbon 3-PGA molecules.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-photo-7',
+        retrievalPrompt: 'How many turns of the Calvin cycle and how much ATP/NADPH are required to produce one net molecule of G3P?',
+        mechanisticExplanation: 'Three turns (fixing 3 CO2 molecules) yield 6 G3P molecules, of which only 1 is net output (5 are recycled to regenerate 3 RuBP). This requires 9 ATP and 6 NADPH.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-photo-8',
+        retrievalPrompt: 'What is photorespiration, and under what environmental conditions does it occur?',
+        mechanisticExplanation: 'Photorespiration occurs when Rubisco binds O2 instead of CO2, producing 3-PGA and toxic 2-phosphoglycolate. It occurs when stomata close on hot, dry days to conserve water, causing internal CO2 to drop and O2 to rise.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-photo-9',
+        retrievalPrompt: 'How do C4 plants bypass photorespiration compared to C3 plants?',
+        mechanisticExplanation: 'C4 plants spatially separate carbon fixation (PEP carboxylase in mesophyll cells, which has no affinity for O2) from the Calvin cycle (bundle-sheath cells), maintaining a saturating CO2 concentration around Rubisco.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-photo-10',
+        retrievalPrompt: 'How do CAM plants adapt to arid conditions using temporal separation of carbon fixation?',
+        mechanisticExplanation: 'CAM plants open stomata at night to fix CO2 into malate and store it in vacuoles. During the daytime, stomata stay closed to prevent water loss while malate is decarboxylated to supply CO2 to the Calvin cycle driven by sunlight.',
+        masteryLevel: 0
+      }
+    ]
+  },
+  {
+    id: 'fcset-civilwar',
+    title: 'Civil War & Reconstruction Era',
+    subject: 'history',
+    topic: 'Civil War & Reconstruction',
+    details: 'Causes of secession, Emancipation Proclamation, Gettysburg, 13th-15th Amendments, Radical Reconstruction',
+    difficulty: 'Intermediate',
+    cardCount: 5,
+    createdAt: new Date().toISOString(),
+    engineType: 'Local Heuristic Knowledge Engine',
+    cards: [
+      {
+        id: 'fc-cw-1',
+        retrievalPrompt: 'How did the election of Abraham Lincoln in 1860 precipitate Southern secession despite his pledge not to interfere with slavery where it existed?',
+        mechanisticExplanation: 'Southern slaveholders recognized that the Republican platform strictly banned slavery in federal territories, halting the expansion of slave states and ensuring a permanent free-state majority in the Senate and Electoral College.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-cw-2',
+        retrievalPrompt: 'What was the diplomatic and military strategy behind the Emancipation Proclamation (1863)?',
+        mechanisticExplanation: 'Issued under Lincoln\'s constitutional war powers, it freed slaves only in Confederate-held areas, depriving the South of slave labor, welcoming Black soldiers into the Union army, and preventing Britain and France from recognizing the Confederacy.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-cw-3',
+        retrievalPrompt: 'Why is the Battle of Gettysburg (July 1863) considered a major turning point of the war?',
+        mechanisticExplanation: 'Lee\'s catastrophic loss in Pennsylvania halted Confederate offensive operations in the North permanently and shattered Southern morale, occurring simultaneously with Grant\'s victory at Vicksburg which gave the Union total control of the Mississippi River.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-cw-4',
+        retrievalPrompt: 'Compare the constitutional scope of the 13th, 14th, and 15th Reconstruction Amendments.',
+        mechanisticExplanation: 'The 13th Amendment abolished slavery. The 14th defined citizenship, guaranteed equal protection, and incorporated due process against states. The 15th prohibited denying the right to vote based on race, color, or previous condition of servitude.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-cw-5',
+        retrievalPrompt: 'What political compromise ended Reconstruction in 1877 and what were its consequences?',
+        mechanisticExplanation: 'The Compromise of 1877 resolved the disputed Hayes-Tilden election by giving Republican Rutherford B. Hayes the presidency in exchange for withdrawing federal troops from the South, abandoning Southern Black citizens to Jim Crow disenfranchisement.',
+        masteryLevel: 0
+      }
+    ]
+  }
+];
 
 const DEFAULT_PROFILE = {
   name: 'Alex Rivera',
@@ -511,6 +631,9 @@ class StorageManager {
     if (!localStorage.getItem(STORAGE_KEYS.TELEMETRY)) {
       this.saveTelemetry([]);
     }
+    if (!localStorage.getItem(STORAGE_KEYS.FLASHCARD_SETS)) {
+      this.saveFlashcardSets(DEFAULT_FLASHCARD_SETS);
+    }
   }
 
   getProfile() {
@@ -714,6 +837,53 @@ class StorageManager {
     if (list.length > 100) list.pop();
     this.saveTelemetry(list);
     return list;
+  }
+
+  getFlashcardSets() {
+    try {
+      const sets = JSON.parse(localStorage.getItem(STORAGE_KEYS.FLASHCARD_SETS));
+      if (Array.isArray(sets) && sets.length > 0) return sets;
+      return DEFAULT_FLASHCARD_SETS;
+    } catch (e) {
+      return DEFAULT_FLASHCARD_SETS;
+    }
+  }
+
+  saveFlashcardSets(sets) {
+    localStorage.setItem(STORAGE_KEYS.FLASHCARD_SETS, JSON.stringify(sets));
+  }
+
+  addFlashcardSet(set) {
+    const sets = this.getFlashcardSets();
+    sets.unshift(set);
+    this.saveFlashcardSets(sets);
+    return sets;
+  }
+
+  getFlashcardSetById(id) {
+    const sets = this.getFlashcardSets();
+    return sets.find(s => s.id === id) || null;
+  }
+
+  updateSetCardMastery(setId, cardId, isMastered) {
+    const sets = this.getFlashcardSets();
+    const set = sets.find(s => s.id === setId);
+    if (set && set.cards) {
+      const card = set.cards.find(c => c.id === cardId);
+      if (card) {
+        card.masteryLevel = isMastered ? 1 : 0;
+        this.saveFlashcardSets(sets);
+        return card.masteryLevel;
+      }
+    }
+    return 0;
+  }
+
+  deleteFlashcardSet(setId) {
+    let sets = this.getFlashcardSets();
+    sets = sets.filter(s => s.id !== setId);
+    this.saveFlashcardSets(sets);
+    return sets;
   }
 
   clearTelemetry() {

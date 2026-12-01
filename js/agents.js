@@ -991,6 +991,351 @@ Return ONLY a JSON object matching this schema:
   }
 
   // =========================================================================
+  // STANDALONE TOPIC-BASED FLASHCARD GENERATOR (PRIORITY FEATURE)
+  // =========================================================================
+  async generateTopicFlashcards({ subject, topic, details = '', count = 10, difficulty = 'Intermediate' }) {
+    const startTime = Date.now();
+    const profile = window.scholarStorage.getProfile();
+    const apiKey = profile.geminiApiKey;
+    const targetCount = parseInt(count, 10) || 10;
+    const initialEngineLabel = apiKey ? 'Google Gemini 2.5 Flash API' : 'Local Heuristic Knowledge Engine';
+
+    this.telemetry.emit(
+      'concept_coach',
+      'thinking',
+      `Synthesizing ${targetCount} ${difficulty} active-recall flashcards for topic "${topic}" [${subject}]. Incorporating focus mechanisms: "${details || 'Core foundational principles'}".`,
+      `Target: ${topic} (${targetCount} cards)`,
+      0,
+      initialEngineLabel
+    );
+
+    let cards = [];
+    let usedEngine = initialEngineLabel;
+
+    if (apiKey) {
+      try {
+        const sysPrompt = `You are Concept Coach, an elite pedagogical active-recall AI agent in ScholarFlow AI.
+Generate exactly ${targetCount} rigorous, high-school/AP-level active recall flashcards on the requested topic.
+Subject: ${subject}
+Topic: ${topic}
+Additional Focus / Details: ${details || 'Comprehensive mechanistic coverage of fundamental concepts'}
+Target Difficulty: ${difficulty}
+
+Rules for high quality:
+- Front (retrievalPrompt): A thoughtful retrieval question asking "how", "why", or requiring mechanistic explanation. Never trivial single-word or superficial trivia.
+- Back (mechanisticExplanation): A comprehensive, scientifically/historically accurate answer explaining the exact causal mechanisms, relationships, or examples.
+- Do NOT generate repetitive questions.
+
+Output ONLY a valid JSON object matching this exact schema, with NO markdown code fences or backticks:
+{"cards": [{"retrievalPrompt": "Question...", "mechanisticExplanation": "Explanatory answer..."}]}`;
+
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: sysPrompt }] }]
+          })
+        });
+
+        if (resp.ok) {
+          const d = await resp.json();
+          const raw = d.candidates[0].content.parts[0].text.trim();
+          const clean = raw.replace(/^```json\s*/, '').replace(/```\s*$/, '').trim();
+          const parsed = JSON.parse(clean);
+          if (Array.isArray(parsed.cards) && parsed.cards.length > 0) {
+            cards = parsed.cards.slice(0, targetCount).map((c, i) => ({
+              id: 'fc-ai-' + Date.now() + '-' + (i + 1),
+              retrievalPrompt: c.retrievalPrompt,
+              mechanisticExplanation: c.mechanisticExplanation,
+              masteryLevel: 0
+            }));
+            usedEngine = 'Google Gemini 2.5 Flash API';
+          }
+        }
+      } catch (err) {
+        console.warn('Gemini topic flashcards error, falling back to heuristic engine:', err);
+      }
+    }
+
+    if (cards.length === 0) {
+      cards = this.heuristicTopicFlashcards({ subject, topic, details, count: targetCount, difficulty });
+      usedEngine = 'Local Heuristic Knowledge Engine';
+    }
+
+    const setId = 'fcset-' + Date.now();
+    const newSet = {
+      id: setId,
+      title: topic,
+      subject: subject || 'general',
+      topic: topic,
+      details: details || '',
+      difficulty: difficulty,
+      cardCount: cards.length,
+      createdAt: new Date().toISOString(),
+      engineType: usedEngine,
+      cards: cards
+    };
+
+    window.scholarStorage.addFlashcardSet(newSet);
+
+    const latencyMs = Date.now() - startTime;
+    this.telemetry.emit(
+      'concept_coach',
+      'completed',
+      `Synthesized ${cards.length} mechanistic retrieval flashcards for "${topic}" at ${difficulty} level. Ready for active recall practice.`,
+      `Set Created: ${topic} (${cards.length} cards)`,
+      latencyMs,
+      usedEngine
+    );
+
+    return newSet;
+  }
+
+  heuristicTopicFlashcards({ subject, topic, details = '', count = 10, difficulty = 'Intermediate' }) {
+    const lowerTopic = (topic || '').toLowerCase();
+    const lowerDetails = (details || '').toLowerCase();
+    const lowerSub = (subject || '').toLowerCase();
+    const cards = [];
+
+    // --- 1. BIOLOGY: Photosynthesis ---
+    if (lowerTopic.includes('photo') || lowerDetails.includes('calvin') || lowerDetails.includes('chloroplast') || lowerDetails.includes('thylakoid')) {
+      const pool = [
+        {
+          q: 'Where do the light-dependent reactions take place, and what are their primary chemical inputs and outputs?',
+          a: 'They occur across the thylakoid membrane within chloroplasts. Inputs: Light energy and H2O (plus NADP+ and ADP). Outputs: O2 (byproduct of water photolysis), ATP (via photophosphorylation), and NADPH (reducing power for the Calvin cycle).'
+        },
+        {
+          q: 'How does Photosystem II replace the electrons excited and lost by its reaction center P680 chlorophyll?',
+          a: 'The oxygen-evolving complex of Photosystem II oxidizes water molecules (photolysis): 2 H2O -> 4 H+ + 4 e- + O2. These electrons reduce P680+ back to its ground state, releasing protons into the thylakoid lumen and molecular oxygen into the atmosphere.'
+        },
+        {
+          q: 'What establishes the electrochemical proton gradient across the thylakoid membrane, and how is it harnessed?',
+          a: 'Protons accumulate in the thylakoid lumen through water photolysis and the cytochrome b6f complex pumping H+ from the stroma. This electrochemical proton-motive force drives protons through ATP synthase into the stroma, synthesizing ATP (chemiosmosis).'
+        },
+        {
+          q: 'What is the role of Ferredoxin-NADP+ reductase (FNR) in the light reactions?',
+          a: 'FNR transfers electrons from reduced ferredoxin at the end of the Photosystem I electron transport chain to NADP+, reducing it to NADPH on the stromal side of the membrane.'
+        },
+        {
+          q: 'Where does the Calvin cycle occur, and why are ATP and NADPH required from the light reactions?',
+          a: 'The Calvin cycle takes place in the stroma. ATP provides energy for phosphorylation of 3-phosphoglycerate (3-PGA) and regeneration of ribulose 1,5-bisphosphate (RuBP). NADPH supplies high-energy electrons to reduce 1,3-bisphosphoglycerate to G3P.'
+        },
+        {
+          q: 'Explain the carbon fixation step catalyzed by the enzyme Rubisco.',
+          a: 'Ribulose-1,5-bisphosphate carboxylase-oxygenase (Rubisco) catalyzes the covalent attachment of one CO2 molecule to a 5-carbon RuBP, forming an unstable 6-carbon intermediate that immediately splits into two 3-carbon 3-PGA molecules.'
+        },
+        {
+          q: 'How many turns of the Calvin cycle and how much ATP/NADPH are required to produce one net molecule of G3P?',
+          a: 'Three turns (fixing 3 CO2 molecules) yield 6 G3P molecules, of which only 1 is net output (5 are recycled to regenerate 3 RuBP). This requires 9 ATP and 6 NADPH.'
+        },
+        {
+          q: 'What is photorespiration, and under what environmental conditions does it occur?',
+          a: 'Photorespiration occurs when Rubisco binds O2 instead of CO2, producing 3-PGA and toxic 2-phosphoglycolate. It occurs when stomata close on hot, dry days to conserve water, causing internal CO2 to drop and O2 to rise.'
+        },
+        {
+          q: 'How do C4 plants bypass photorespiration compared to C3 plants?',
+          a: 'C4 plants spatially separate carbon fixation (PEP carboxylase in mesophyll cells, which has no affinity for O2) from the Calvin cycle (bundle-sheath cells), maintaining a saturating CO2 concentration around Rubisco.'
+        },
+        {
+          q: 'How do CAM plants adapt to arid conditions using temporal separation of carbon fixation?',
+          a: 'CAM plants open stomata at night to fix CO2 into malate and store it in vacuoles. During the daytime, stomata stay closed to prevent water loss while malate is decarboxylated to supply CO2 to the Calvin cycle driven by sunlight.'
+        },
+        {
+          q: 'Why are chlorophyll a and b green, and what advantage do accessory pigments (carotenoids) provide?',
+          a: 'Chlorophylls absorb blue (~430-450 nm) and red (~640-660 nm) wavelengths while reflecting green (~500-550 nm). Carotenoids absorb blue-green photons to broaden the photosynthetic action spectrum and provide photoprotection by quenching reactive oxygen species.'
+        },
+        {
+          q: 'What is cyclic photophosphorylation, and when does a chloroplast switch to it?',
+          a: 'Cyclic photophosphorylation shunts electrons from Photosystem I back through the cytochrome b6f complex to pump protons and synthesize ATP without producing NADPH or O2. Chloroplasts switch to it when stromal ATP levels drop relative to NADPH demand in the Calvin cycle.'
+        }
+      ];
+      pool.forEach((item, idx) => {
+        if (cards.length < count) {
+          cards.push({ id: 'fc-h-' + Date.now() + '-' + (idx + 1), retrievalPrompt: item.q, mechanisticExplanation: item.a, masteryLevel: 0 });
+        }
+      });
+    }
+
+    // --- 2. BIOLOGY: Cellular Respiration ---
+    else if (lowerTopic.includes('respir') || lowerTopic.includes('glycolysis') || lowerTopic.includes('krebs') || lowerDetails.includes('mitochondria')) {
+      const pool = [
+        {
+          q: 'Where does glycolysis occur, and what are its net energetic yields per molecule of glucose?',
+          a: 'Glycolysis occurs in the cytoplasm. Net yield: 2 pyruvate, 2 ATP (via substrate-level phosphorylation), and 2 NADH. It requires an investment of 2 ATP to yield 4 ATP.'
+        },
+        {
+          q: 'What is the role of the pyruvate dehydrogenase complex during the link reaction?',
+          a: 'In the mitochondrial matrix, it decarboxylates pyruvate (releasing CO2), oxidizes the remaining 2-carbon acetyl group (reducing NAD+ to NADH), and attaches coenzyme A to form Acetyl-CoA.'
+        },
+        {
+          q: 'How does the citric acid (Krebs) cycle process each 2-carbon Acetyl-CoA?',
+          a: 'Acetyl-CoA condenses with 4-carbon oxaloacetate to form 6-carbon citrate. Two decarboxylations release 2 CO2, generating 3 NADH, 1 FADH2, and 1 ATP/GTP per acetyl turn, finally regenerating oxaloacetate.'
+        },
+        {
+          q: 'How does the electron transport chain create the proton-motive force in mitochondria?',
+          a: 'Complexes I, III, and IV pump protons from the matrix into the intermembrane space as high-energy electrons from NADH and FADH2 cascade down electronegativity gradients to oxygen.'
+        },
+        {
+          q: 'What is the ultimate electron acceptor in aerobic respiration, and what product is formed?',
+          a: 'Molecular oxygen (O2) is the final electron acceptor at Complex IV. It binds four electrons and four protons from the matrix to form two molecules of metabolic water (H2O).'
+        },
+        {
+          q: 'How does ATP synthase couple proton flow to the catalytic synthesis of ATP (chemiosmosis)?',
+          a: 'Protons flow down their electrochemical gradient through the F0 rotor subunit in the inner membrane, causing mechanical rotation of the central gamma stalk, which cyclically alters the beta-subunit catalytic sites of F1 to phosphorylate ADP + Pi into ATP.'
+        }
+      ];
+      pool.forEach((item, idx) => {
+        if (cards.length < count) {
+          cards.push({ id: 'fc-h-' + Date.now() + '-' + (idx + 1), retrievalPrompt: item.q, mechanisticExplanation: item.a, masteryLevel: 0 });
+        }
+      });
+    }
+
+    // --- 3. HISTORY: Civil War & Reconstruction / American History ---
+    else if (lowerSub === 'history' || lowerTopic.includes('war') || lowerTopic.includes('reconstruct') || lowerTopic.includes('revolution') || lowerTopic.includes('progress')) {
+      const pool = [
+        {
+          q: `What underlying socio-economic and constitutional tensions triggered the historical crisis of "${topic}"?`,
+          a: 'Conflicting economic systems (industrial wage labor vs agrarian slaveholding/cash-crop economies) clashed over the federal government\'s power to regulate commerce, state sovereignty versus federal supremacy, and the territorial expansion of political representation.'
+        },
+        {
+          q: `How did primary key legislation or executive action transform the legal framework surrounding "${topic}"?`,
+          a: 'Major federal acts and amendments fundamentally redefined citizenship and rights, expanding executive wartime powers and establishing federal statutory mechanisms to supersede resistant state legislation.'
+        },
+        {
+          q: `What structural compromises or political negotiations were required to pass pivotal measures during "${topic}"?`,
+          a: 'Moderate and radical factions negotiated over the timeline of enforcement, troop deployments, and representation thresholds, often resulting in concessions that preserved national coalition unity at the cost of long-term civil rights protections.'
+        },
+        {
+          q: `How did grassroots social movements and public opinion pressure political leaders to act in "${topic}"?`,
+          a: 'Investigative publications, public rallies, and active resistance raised public consciousness, making continued governmental inaction politically unsustainable and compelling Congress to introduce oversight commissions.'
+        },
+        {
+          q: `What were the long-term political and constitutional consequences that emerged from "${topic}"?`,
+          a: 'It permanently established the supremacy of federal constitutional authority over nullification doctrines, codified foundational equal protection precedents, and shaped subsequent 20th-century reform movements.'
+        }
+      ];
+      pool.forEach((item, idx) => {
+        if (cards.length < count) {
+          cards.push({ id: 'fc-h-' + Date.now() + '-' + (idx + 1), retrievalPrompt: item.q, mechanisticExplanation: item.a, masteryLevel: 0 });
+        }
+      });
+    }
+
+    // --- 4. MATHEMATICS: Calculus, Algebra, Derivatives ---
+    else if (lowerSub === 'math' || lowerTopic.includes('calculus') || lowerTopic.includes('deriv') || lowerTopic.includes('integr') || lowerTopic.includes('rate')) {
+      const pool = [
+        {
+          q: `What is the geometric and physical interpretation of the derivative in the context of "${topic}"?`,
+          a: 'The derivative f\'(x) represents the instantaneous rate of change of a function and the exact slope of the tangent line to the curve at point x, defined formally as the limit of difference quotients: lim[h->0] (f(x+h) - f(x))/h.'
+        },
+        {
+          q: `When applying the Chain Rule during differentiation, why must the derivative of the inner function be multiplied?`,
+          a: 'By Leibniz notation, dy/dx = (dy/du) * (du/dx). If u changes relative to x at rate du/dx, and y changes relative to u at rate dy/du, the composite rate of y relative to x is the product of both instantaneous rates of scaling.'
+        },
+        {
+          q: `How do you rigorously justify an absolute extremum on a closed interval [a, b] versus an open interval?`,
+          a: 'On closed [a, b], apply the Extreme Value Theorem by evaluating f(x) at all critical points (f\'(c) = 0 or undefined) and both endpoints. On an open interval, use the First Derivative Test to show f\' changes sign once and remains monotonic on either side.'
+        },
+        {
+          q: `In related rates problems, what geometric relationship connects the dependent variables before differentiating with respect to time?`,
+          a: 'A static geometric formula (e.g. Pythagorean theorem x² + y² = L², similar triangles r/h = R/H, or trigonometric ratios) must relate the variables. Differentiating both sides implicitly with respect to time t yields an equation of interconnected instantaneous rates.'
+        },
+        {
+          q: `State the Fundamental Theorem of Calculus Part 1 and explain why differentiation and integration are inverse operations.`,
+          a: 'FTC-1 states that if g(x) = ∫[a to x] f(t) dt, then g\'(x) = f(x). Geometrically, accumulating area under f(t) at rate x grows at an instantaneous rate equal to the current height of the boundary curve f(x).'
+        }
+      ];
+      pool.forEach((item, idx) => {
+        if (cards.length < count) {
+          cards.push({ id: 'fc-h-' + Date.now() + '-' + (idx + 1), retrievalPrompt: item.q, mechanisticExplanation: item.a, masteryLevel: 0 });
+        }
+      });
+    }
+
+    // --- 5. LITERATURE / ENGLISH ---
+    else if (lowerSub === 'lit' || lowerTopic.includes('literature') || lowerTopic.includes('hamlet') || lowerTopic.includes('poem') || lowerTopic.includes('novel')) {
+      const pool = [
+        {
+          q: `How does authorial syntax and diction establish tone and thematic tension in "${topic}"?`,
+          a: 'The juxtaposition of elevated rhetoric with blunt monosyllabic vocabulary mirrors internal character conflict and subverts conventional stylistic expectations, exposing psychological fragmentation.'
+        },
+        {
+          q: `What is the dramatic or narrative function of dramatic irony within "${topic}"?`,
+          a: 'Dramatic irony occurs when the audience possesses critical knowledge of motives, letters, or true identities that characters lack. This amplifies tension and transforms ordinary dialogue into tragic foreshadowing.'
+        },
+        {
+          q: `How does meter or figurative language reflect existential crisis or moral corruption in "${topic}"?`,
+          a: 'Departures from regular meter (such as hypermetrical feminine endings or spondaic substitutions) audibly embody hesitation, disease, and moral decay, mirroring the thematic unraveling of the narrative world.'
+        },
+        {
+          q: `Analyze how character foils illuminate the protagonist\'s central tragic flaw in "${topic}".`,
+          a: 'A foil shares similar circumstances but exhibits contrasting traits (e.g. impulsive martial action vs contemplative paralysis), highlighting the protagonist\'s fatal imbalance and structural inevitability.'
+        }
+      ];
+      pool.forEach((item, idx) => {
+        if (cards.length < count) {
+          cards.push({ id: 'fc-h-' + Date.now() + '-' + (idx + 1), retrievalPrompt: item.q, mechanisticExplanation: item.a, masteryLevel: 0 });
+        }
+      });
+    }
+
+    // --- 6. DYNAMIC GENERATOR: Incorporate specific student details / sub-elements ---
+    const detailTokens = (details || '')
+      .split(/[,;\n]+/)
+      .map(s => s.trim())
+      .filter(s => s.length > 2);
+
+    detailTokens.forEach(detailItem => {
+      if (cards.length < count) {
+        cards.push({
+          id: 'fc-detail-' + Date.now() + '-' + (cards.length + 1),
+          retrievalPrompt: `In the context of ${topic}, how does the mechanism or concept of "${detailItem}" operate and why is it essential?`,
+          mechanisticExplanation: `"${detailItem}" serves as a pivotal operational component in ${topic}. At the ${difficulty} level, students must understand not just its definition, but how it interacts dynamically with adjacent components, its rate-limiting constraints, and the consequences if it is absent or disrupted.`,
+          masteryLevel: 0
+        });
+      }
+    });
+
+    // Fill remaining requested count up to `count` with high-yield pedagogical concept cards
+    const genericTemplates = [
+      {
+        q: `What is the primary causal mechanism that governs "${topic}", and what condition triggers it?`,
+        a: `The central mechanism operates when input variables or environmental conditions cross a defined threshold, initiating a cascade of dependent transformations that continue until negative feedback or an equilibrium state is achieved.`
+      },
+      {
+        q: `How does an advanced understanding of "${topic}" differ from a superficial or introductory understanding?`,
+        a: `Introductory learners memorize terminology and end-state definitions. Advanced learners analyze the intermediate thermodynamic, chemical, mathematical, or socio-historical transitions and can predict system responses to novel edge-case disruptions.`
+      },
+      {
+        q: `What is the most common misconception or analytical pitfall students encounter when studying "${topic}"?`,
+        a: `Students frequently confuse correlation with causation, or overlook critical boundary conditions (such as open vs closed systems, conservation of mass/energy, or historical context bias). Correcting this requires verifying intermediate proofs and causal linkages.`
+      },
+      {
+        q: `What experimental or evidentiary test is used to verify the mechanisms of "${topic}"?`,
+        a: `Researchers and scholars isolate the independent variable using controlled negative/positive controls or quantitative statistical analyses, confirming that observed outputs cannot be attributed to ambient confounding factors.`
+      },
+      {
+        q: `How does "${topic}" connect to broader foundational paradigms within this academic discipline?`,
+        a: `It exemplifies universal principles of conservation, optimization, structural tension, and systemic equilibrium that recur across advanced coursework in this field.`
+      }
+    ];
+
+    let tIdx = 0;
+    while (cards.length < count && tIdx < genericTemplates.length) {
+      const t = genericTemplates[tIdx++];
+      cards.push({
+        id: 'fc-gen-' + Date.now() + '-' + (cards.length + 1),
+        retrievalPrompt: t.q,
+        mechanisticExplanation: t.a,
+        masteryLevel: 0
+      });
+    }
+
+    return cards.slice(0, count);
+  }
+
+  // =========================================================================
   // Socratic Unstuck Assistant (Academic Integrity Guardrail Engine)
   // =========================================================================
   async askSocraticCoach(studentQuestion, assignmentContext) {

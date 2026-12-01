@@ -105,11 +105,17 @@
       </div>
     </div>
 
-    <!-- Main Navigation Items (6 Sections) -->
+    <!-- Main Navigation Items (Simplified 6-Area Navigation) -->
     <nav class="flex-1 p-3.5 space-y-1 overflow-y-auto">
       <button class="sidebar-nav-btn active" data-view="dashboard">
         <i data-lucide="layout-dashboard" class="w-4 h-4 mr-2.5 nav-icon"></i>
-        <span>Dashboard</span>
+        <span>Home</span>
+      </button>
+
+      <button class="sidebar-nav-btn" data-view="flashcards">
+        <i data-lucide="sparkles" class="w-4 h-4 mr-2.5 nav-icon text-indigo-400"></i>
+        <span>Flashcards</span>
+        <span class="ml-auto text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#1E293B] text-slate-300 border border-slate-700" id="sidebar-fc-count">2</span>
       </button>
 
       <button class="sidebar-nav-btn" data-view="assignments">
@@ -123,20 +129,24 @@
         <span>Study Planner</span>
       </button>
 
-      <button class="sidebar-nav-btn" data-view="studyhall">
-        <i data-lucide="brain-circuit" class="w-4 h-4 mr-2.5 nav-icon"></i>
-        <span>Study Hall</span>
+      <button class="sidebar-nav-btn" data-view="quizzes">
+        <i data-lucide="check-square" class="w-4 h-4 mr-2.5 nav-icon"></i>
+        <span>Quizzes</span>
       </button>
 
-      <button class="sidebar-nav-btn" data-view="standup">
-        <i data-lucide="check-circle-2" class="w-4 h-4 mr-2.5 nav-icon"></i>
-        <span>Daily Standup</span>
+      <button class="sidebar-nav-btn" data-view="progress">
+        <i data-lucide="timer" class="w-4 h-4 mr-2.5 nav-icon"></i>
+        <span>My Progress</span>
       </button>
+
+      <div class="pt-3 pb-1">
+        <div class="h-[1px] bg-slate-800 my-1"></div>
+      </div>
 
       <button class="sidebar-nav-btn" data-view="swarm">
         <i data-lucide="network" class="w-4 h-4 mr-2.5 nav-icon text-indigo-400"></i>
         <span>Swarm Monitor</span>
-        <span class="ml-auto w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="ml-auto w-2 h-2 rounded-full bg-emerald-400 animate-pulse" title="4 Specialized Agents Active"></span>
       </button>
     </nav>
 
@@ -196,36 +206,104 @@
     <main class="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto space-y-6">
 
       <!-- ============================================================ -->
-      <!-- VIEW 1: DASHBOARD -->
+      <!-- VIEW 1: HOME (SIMPLIFIED DASHBOARD) -->
       <!-- ============================================================ -->
       <section id="view-dashboard" class="app-view space-y-6">
         
         <!-- Welcome Banner -->
-        <div class="saas-card p-6 bg-gradient-to-r from-white via-indigo-50/20 to-white flex flex-wrap items-center justify-between gap-4">
-          <div class="space-y-1 max-w-xl">
-            <div class="flex items-center space-x-2">
-              <span class="text-[11px] font-semibold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
-                Executive Function Copilot
-              </span>
-              <span class="text-xs text-slate-400" id="dash-date-str">Saturday, Nov 28</span>
-            </div>
-            <h2 class="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">
-              Good evening, Alex. Ready for tonight's study window?
+        <div class="saas-card p-6 bg-gradient-to-r from-white via-indigo-50/30 to-white flex flex-wrap items-center justify-between gap-4 border border-[#E2E8F0]">
+          <div class="space-y-1.5 max-w-xl">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
+              High School Study Companion
+            </span>
+            <h2 class="text-2xl md:text-3xl font-extrabold text-[#172033] tracking-tight">
+              What would you like to study today?
             </h2>
             <p class="text-xs text-slate-500 leading-relaxed">
-              Your 4-agent swarm organized tonight's micro-tasks around your after-school commitments. All work is scheduled to wrap up safely before your <span class="font-semibold text-slate-700">10:30 PM bedtime</span>.
+              Welcome back, Alex. Choose a primary action below to instantly generate flashcards, break down homework into micro-tasks, or organize your evening study window before your <span class="font-semibold text-slate-700">10:30 PM bedtime</span>.
             </p>
           </div>
 
-          <div class="flex items-center space-x-2.5">
-            <button class="btn-goto-view px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition flex items-center space-x-2" data-view="standup">
-              <i data-lucide="timer" class="w-4 h-4"></i>
-              <span>Start Focus Sprint</span>
+          <div class="flex items-center space-x-2">
+            <button class="btn-goto-view px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition flex items-center space-x-2" data-view="flashcards">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span>Create Flashcards</span>
             </button>
-            <button class="btn-goto-view px-4 py-2.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold transition flex items-center space-x-2" data-view="assignments">
-              <i data-lucide="plus" class="w-4 h-4 text-indigo-600"></i>
-              <span>New Assignment</span>
+            <button class="btn-goto-view px-4 py-2.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold transition flex items-center space-x-2" data-view="progress">
+              <i data-lucide="timer" class="w-4 h-4 text-indigo-600"></i>
+              <span>Focus Sprint</span>
             </button>
+          </div>
+        </div>
+
+        <!-- 4 Primary Student Actions (Requirement 1) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- Action 1: Create Flashcards -->
+          <div class="saas-card p-5 flex flex-col justify-between hover:border-indigo-400 hover:shadow-md transition cursor-pointer group" onclick="switchView('flashcards')">
+            <div class="space-y-3">
+              <div class="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition">
+                <i data-lucide="sparkles" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-[#172033] group-hover:text-indigo-600 transition">Create Flashcards</h3>
+                <p class="text-xs text-slate-500 mt-1 leading-relaxed">Generate active-recall flashcards on any topic or unit in seconds.</p>
+              </div>
+            </div>
+            <div class="pt-4 mt-2 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-indigo-600">
+              <span>Start Generator</span>
+              <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition-transform"></i>
+            </div>
+          </div>
+
+          <!-- Action 2: Break Down Homework -->
+          <div class="saas-card p-5 flex flex-col justify-between hover:border-amber-400 hover:shadow-md transition cursor-pointer group" onclick="switchView('assignments')">
+            <div class="space-y-3">
+              <div class="w-10 h-10 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 group-hover:bg-amber-600 group-hover:text-white transition">
+                <i data-lucide="file-text" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-[#172033] group-hover:text-amber-600 transition">Break Down Homework</h3>
+                <p class="text-xs text-slate-500 mt-1 leading-relaxed">Turn big, overwhelming assignments into manageable 15–35m tasks.</p>
+              </div>
+            </div>
+            <div class="pt-4 mt-2 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-amber-600">
+              <span>Deconstruct</span>
+              <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition-transform"></i>
+            </div>
+          </div>
+
+          <!-- Action 3: Plan My Study Time -->
+          <div class="saas-card p-5 flex flex-col justify-between hover:border-emerald-400 hover:shadow-md transition cursor-pointer group" onclick="switchView('planner')">
+            <div class="space-y-3">
+              <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition">
+                <i data-lucide="calendar" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-[#172033] group-hover:text-emerald-600 transition">Plan My Study Time</h3>
+                <p class="text-xs text-slate-500 mt-1 leading-relaxed">Schedule homework around sports, clubs, dinner, and your bedtime.</p>
+              </div>
+            </div>
+            <div class="pt-4 mt-2 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-emerald-600">
+              <span>View Schedule</span>
+              <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition-transform"></i>
+            </div>
+          </div>
+
+          <!-- Action 4: Test My Knowledge -->
+          <div class="saas-card p-5 flex flex-col justify-between hover:border-purple-400 hover:shadow-md transition cursor-pointer group" onclick="switchView('quizzes')">
+            <div class="space-y-3">
+              <div class="w-10 h-10 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600 group-hover:bg-purple-600 group-hover:text-white transition">
+                <i data-lucide="check-square" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-[#172033] group-hover:text-purple-600 transition">Test My Knowledge</h3>
+                <p class="text-xs text-slate-500 mt-1 leading-relaxed">Take diagnostic practice quizzes with instant, step-by-step explanations.</p>
+              </div>
+            </div>
+            <div class="pt-4 mt-2 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-purple-600">
+              <span>Practice Quiz</span>
+              <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition-transform"></i>
+            </div>
           </div>
         </div>
 
@@ -465,9 +543,9 @@
               </div>
 
               <button type="submit" id="btn-submit-swarm"
-                class="w-full py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs tracking-wide shadow-sm flex items-center justify-center space-x-2 transition active:scale-[0.99]">
-                <i data-lucide="play" class="w-4 h-4 fill-white"></i>
-                <span>Deconstruct into Micro-Tasks with Swarm</span>
+                class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm tracking-wide shadow-sm flex items-center justify-center space-x-2 transition active:scale-[0.99]">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <span>Break Down My Assignment</span>
               </button>
 
               <div id="ingest-status-alert" class="hidden p-3 rounded-lg border text-xs leading-relaxed transition-all"></div>
