@@ -714,25 +714,34 @@
           </div>
         </div>
 
-        <!-- Ingestion Form & Deconstruction Area -->
+        <!-- Ingestion Form & Guided Walkthrough Area -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
           
           <!-- Ingestion Form (7 cols) -->
           <div class="lg:col-span-7 saas-card p-6 space-y-4">
-            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <div class="flex items-center space-x-2">
                 <i data-lucide="file-plus" class="w-4 h-4 text-indigo-600"></i>
-                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Assignment Ingestion</h3>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-[#172033]">Add Your Assignment</h3>
               </div>
-              <span class="text-[10px] text-indigo-700 font-mono px-2 py-0.5 rounded bg-indigo-50 border border-indigo-100">
-                Task Architect
-              </span>
+
+              <!-- Input Mode Switcher: File/Picture vs Prompt/Questions -->
+              <div class="flex p-0.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px]">
+                <button type="button" id="btn-asg-mode-file" class="px-2.5 py-1 rounded-md font-semibold bg-indigo-600 text-white shadow-xs transition flex items-center space-x-1">
+                  <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
+                  <span>File / Picture</span>
+                </button>
+                <button type="button" id="btn-asg-mode-prompt" class="px-2.5 py-1 rounded-md font-semibold text-slate-600 hover:text-slate-900 transition flex items-center space-x-1">
+                  <i data-lucide="align-left" class="w-3.5 h-3.5"></i>
+                  <span>Prompt / Questions</span>
+                </button>
+              </div>
             </div>
 
             <form id="form-ingest" class="space-y-3.5">
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Assignment Title</label>
-                <input type="text" id="input-title" required placeholder="e.g. Progressive Era 7-Doc DBQ or Gel Electrophoresis Report"
+                <input type="text" id="input-title" placeholder="e.g. Chapter 5 Worksheet, Progressive Era DBQ, or Calculus Homework"
                   class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm">
               </div>
 
@@ -740,12 +749,12 @@
                 <div>
                   <label class="block text-xs font-semibold text-slate-700 mb-1">Course / Subject</label>
                   <select id="select-subject" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm">
-                    <option value="apush">AP U.S. History (Amber)</option>
-                    <option value="bio">AP Biology (Emerald)</option>
-                    <option value="math">AP Calculus (Cyan)</option>
-                    <option value="lit">AP English Literature (Purple)</option>
-                    <option value="chem">AP Chemistry (Rose)</option>
-                    <option value="general">General Honors / Coursework</option>
+                    <option value="apush">History / APUSH</option>
+                    <option value="bio">Biology / AP Bio</option>
+                    <option value="math">Mathematics / AP Calc</option>
+                    <option value="lit">Literature / English</option>
+                    <option value="chem">Chemistry</option>
+                    <option value="general">General / Other</option>
                   </select>
                 </div>
                 <div>
@@ -755,47 +764,137 @@
                 </div>
               </div>
 
-              <div>
-                <div class="flex justify-between items-center mb-1">
-                  <label class="block text-xs font-semibold text-slate-700">Raw Prompt / Syllabus / Rubric Instructions</label>
-                  <span class="text-[10px] text-slate-400" id="prompt-word-count">0 words (min 10 required)</span>
+              <!-- MODE 1: PASTE OR UPLOAD FILE / PICTURE -->
+              <div id="asg-mode-file-panel" class="space-y-3">
+                <div id="asg-dropzone" tabindex="0"
+                  class="border-2 border-dashed border-indigo-200 hover:border-indigo-400 focus:border-indigo-500 focus:outline-none rounded-xl p-5 bg-indigo-50/40 text-center cursor-pointer transition space-y-2">
+                  <div class="w-10 h-10 rounded-xl bg-white border border-indigo-100 text-indigo-600 flex items-center justify-center mx-auto shadow-xs">
+                    <i data-lucide="upload-cloud" class="w-5 h-5"></i>
+                  </div>
+                  <div class="space-y-0.5">
+                    <p class="text-xs font-bold text-[#172033]">Paste a screenshot (<kbd class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[10px]">Ctrl+V</kbd>), drag & drop, or click to upload</p>
+                    <p class="text-[11px] text-slate-500">Supports Pictures (PNG, JPG, WEBP), PDFs, and Text/Notes files (TXT, MD, CSV)</p>
+                  </div>
+                  <input type="file" id="asg-file-input" accept="image/*,.pdf,.txt,.md,.csv,.json" class="hidden">
                 </div>
-                <textarea id="input-prompt" rows="3" required placeholder="Paste the prompt instructions, teacher guidelines, or rubric milestones..."
-                  class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm"></textarea>
+
+                <!-- Live Attachment Preview -->
+                <div id="asg-file-preview" class="hidden p-3 rounded-xl bg-white border border-indigo-200 flex items-center justify-between gap-3 shadow-xs">
+                  <div class="flex items-center space-x-3 min-w-0">
+                    <img id="asg-preview-img" src="" alt="Attached assignment" class="hidden w-14 h-14 object-cover rounded-lg border border-slate-200 shrink-0">
+                    <div id="asg-preview-file-icon" class="hidden w-11 h-11 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                      <i data-lucide="file-text" class="w-5 h-5"></i>
+                    </div>
+                    <div class="min-w-0">
+                      <div id="asg-preview-name" class="text-xs font-bold text-[#172033] truncate">worksheet.png</div>
+                      <div id="asg-preview-meta" class="text-[10px] text-emerald-700 font-medium">Ready to walk through</div>
+                    </div>
+                  </div>
+                  <button type="button" id="btn-remove-asg-file" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-600 text-[11px] font-semibold transition shrink-0">
+                    Remove
+                  </button>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Questions or Specific Help Needed <span class="text-slate-400 font-normal">(Optional)</span></label>
+                  <textarea id="input-file-questions" rows="2" placeholder="e.g. Walk me through question #1 and #2, or explain what this rubric wants..."
+                    class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm"></textarea>
+                </div>
+              </div>
+
+              <!-- MODE 2: PROMPT, QUESTIONS OR GUIDELINES -->
+              <div id="asg-mode-prompt-panel" class="hidden space-y-1.5">
+                <div class="flex justify-between items-center">
+                  <label class="block text-xs font-semibold text-slate-700">Assignment Prompt, Questions, or Guidelines</label>
+                  <span class="text-[10px] text-slate-400" id="prompt-word-count">0 words</span>
+                </div>
+                <textarea id="input-prompt" rows="5" placeholder="Paste your assignment prompt, numbered questions, or teacher rubric guidelines here...&#10;Example:&#10;1. What caused the shift in labor laws during the Progressive Era?&#10;2. Compare Roosevelt's New Nationalism to Wilson's New Freedom."
+                  class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm leading-relaxed"></textarea>
               </div>
 
               <button type="submit" id="btn-submit-swarm"
                 class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm tracking-wide shadow-sm flex items-center justify-center space-x-2 transition active:scale-[0.99]">
                 <i data-lucide="sparkles" class="w-4 h-4"></i>
-                <span>Break Down My Assignment</span>
+                <span>Break Down & Walk Me Through It</span>
               </button>
 
               <div id="ingest-status-alert" class="hidden p-3 rounded-lg border text-xs leading-relaxed transition-all"></div>
             </form>
           </div>
 
-          <!-- Standards Explainer (5 cols) -->
-          <div class="lg:col-span-5 saas-card p-6 space-y-4">
-            <div class="flex items-center space-x-2 pb-3 border-b border-slate-100">
-              <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
-              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Cognitive Load Rules</h3>
+          <!-- Interactive Guided Walkthrough & Q&A Studio (5 cols) -->
+          <div class="lg:col-span-5 saas-card p-6 space-y-4 flex flex-col">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div class="flex items-center space-x-2">
+                <i data-lucide="compass" class="w-4 h-4 text-indigo-600"></i>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-[#172033]">Guided Step-by-Step Walkthrough</h3>
+              </div>
+              <span id="walkthrough-step-counter" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100">Step 1 of 1</span>
             </div>
 
-            <div class="space-y-3 text-xs text-slate-600">
-              <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-                <span class="font-bold text-slate-900 block">15–35 Minute Atomic Deliverables</span>
-                <p class="text-slate-500 text-[11px]">Tasks are bounded to 15–35 minutes so students never stare at an amorphous 4-hour assignment.</p>
+            <!-- Active Assignment Title & Attached Picture Preview -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <h4 id="walkthrough-asg-title" class="text-sm font-bold text-[#172033] truncate">Select or add an assignment</h4>
+                <span id="walkthrough-engine-badge" class="text-[9px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 shrink-0">Ready</span>
               </div>
+              <p id="walkthrough-summary" class="text-[11px] text-slate-500 leading-relaxed">
+                Paste a file/picture or type your questions on the left, and we'll walk you through every step right here.
+              </p>
 
-              <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-                <span class="font-bold text-slate-900 block">Cognitive Energy Labels</span>
-                <p class="text-slate-500 text-[11px]"><span class="text-rose-700 font-semibold">High</span> (analytical writing/proofs), <span class="text-amber-700 font-semibold">Medium</span> (outlining/synthesis), <span class="text-emerald-700 font-semibold">Low</span> (formatting/citations).</p>
+              <!-- Attached Image / File Viewer inside Walkthrough -->
+              <div id="walkthrough-attachment-box" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-1.5">
+                <div class="flex items-center justify-between text-[10px] font-semibold text-slate-600">
+                  <span id="walkthrough-attachment-name" class="truncate">Attached File</span>
+                  <span class="text-indigo-600">Reference View</span>
+                </div>
+                <img id="walkthrough-attachment-img" src="" alt="Assignment Reference" class="hidden w-full max-h-40 object-contain rounded-lg bg-white border border-slate-200">
+                <pre id="walkthrough-attachment-text" class="hidden text-[10px] text-slate-600 whitespace-pre-wrap max-h-28 overflow-y-auto bg-white p-2 rounded border border-slate-200 font-sans"></pre>
               </div>
+            </div>
 
-              <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-                <span class="font-bold text-slate-900 block">Pedagogical Pitfalls</span>
-                <p class="text-slate-500 text-[11px]">Identifies course-specific traps (e.g. document quoting without HIPP sourcing in APUSH, or linear vs log curve plotting in AP Bio).</p>
+            <!-- Current Step Card -->
+            <div id="walkthrough-step-card" class="p-4 rounded-xl bg-indigo-50/50 border border-indigo-200 space-y-2.5">
+              <div class="flex items-center justify-between text-[10px]">
+                <span id="walkthrough-step-meta" class="font-mono font-semibold text-indigo-700">25m • High Energy</span>
+                <span id="walkthrough-step-status" class="font-bold text-slate-500">In Progress</span>
               </div>
+              <h5 id="walkthrough-step-title" class="text-xs font-bold text-[#172033]">Loading step...</h5>
+              <p id="walkthrough-step-desc" class="text-[11px] text-slate-600 leading-relaxed">
+                Step instructions will appear here.
+              </p>
+              <div class="flex items-center justify-between pt-2 border-t border-indigo-100 gap-2">
+                <div class="flex items-center space-x-1.5">
+                  <button type="button" id="btn-wt-prev" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-semibold transition">
+                    &larr; Prev
+                  </button>
+                  <button type="button" id="btn-wt-next" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-semibold transition">
+                    Next &rarr;
+                  </button>
+                </div>
+                <button type="button" id="btn-wt-complete" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition shadow-xs">
+                  Mark Done (+30 XP)
+                </button>
+              </div>
+            </div>
+
+            <!-- Direct Answers to Your Questions / Guidelines -->
+            <div id="walkthrough-qa-section" class="space-y-2 hidden">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Answers & Guidelines Breakdown</div>
+              <div id="walkthrough-qa-list" class="space-y-2 max-h-40 overflow-y-auto pr-1"></div>
+            </div>
+
+            <!-- Ask Follow-Up Question About This Assignment / File -->
+            <div class="pt-2 border-t border-slate-100 space-y-2 mt-auto">
+              <label class="block text-[11px] font-bold text-slate-700">Ask a Question About This Assignment</label>
+              <div id="walkthrough-chat-log" class="hidden max-h-36 overflow-y-auto space-y-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px]"></div>
+              <form id="form-walkthrough-ask" class="flex space-x-1.5">
+                <input type="text" id="input-walkthrough-question" placeholder="Ask about a step, problem, or your picture..."
+                  class="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm">
+                <button type="submit" id="btn-walkthrough-ask" class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition shadow-sm shrink-0">
+                  Ask
+                </button>
+              </form>
             </div>
           </div>
 

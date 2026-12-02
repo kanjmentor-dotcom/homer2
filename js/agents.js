@@ -59,11 +59,16 @@ class ScholarSwarmOrchestrator {
    */
   async processAssignment(rawInput) {
     const startTime = Date.now();
-    const { title, subject, rawPrompt, dueDate } = rawInput;
+    const { title, subject, rawPrompt = '', dueDate, attachment = null, inputMode = 'prompt' } = rawInput;
     const profile = window.scholarStorage.getProfile();
     const constraints = window.scholarStorage.getConstraints();
     const apiKey = profile.geminiApiKey;
     const engineLabel = apiKey ? 'Google Gemini 2.5 Flash API' : 'Local Heuristic Knowledge Engine';
+
+    const combinedText = [
+      rawPrompt,
+      attachment && attachment.textContent ? attachment.textContent : ''
+    ].filter(Boolean).join('\n\n').trim();
 
     // Reset topology status to idle
     this.telemetry.emit('architect', 'idle', 'Agent standby', '', 0, engineLabel);
@@ -73,12 +78,23 @@ class ScholarSwarmOrchestrator {
 
     let assignmentData = {
       id: 'asg-' + Date.now(),
-      title: title || 'Untitled Coursework',
+      title: title || (attachment ? `Walkthrough: ${attachment.name}` : 'Untitled Assignment'),
       subject: subject || 'general',
-      rawPrompt: rawPrompt,
+      rawPrompt: combinedText || (attachment ? `Uploaded ${attachment.isImage ? 'picture' : 'file'}: ${attachment.name}` : ''),
       dueDate: dueDate || new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0],
       createdAt: new Date().toISOString(),
       status: 'in_progress',
+      inputMode: inputMode,
+      engineType: engineLabel,
+      attachment: attachment ? {
+        name: attachment.name,
+        type: attachment.type,
+        isImage: !!attachment.isImage,
+        previewUrl: attachment.previewUrl || null,
+        textSnippet: attachment.textContent ? attachment.textContent.slice(0, 1200) : null
+      } : null,
+      walkthroughSummary: '',
+      qaAnswers: [],
       subtasks: [],
       pitfalls: [],
       flashcards: [],
@@ -90,19 +106,30 @@ class ScholarSwarmOrchestrator {
       // STAGE 1: Task Architect (Feature 1)
       // ==========================================
       const t1Start = Date.now();
+      const inputDesc = attachment
+        ? `Ingesting ${attachment.isImage ? 'pasted picture' : 'file'} "${attachment.name}"${rawPrompt ? ' + student questions' : ''}.`
+        : `Ingesting prompt (${(rawPrompt || '').split(/\s+/).filter(Boolean).length} words). Analyzing questions, guidelines & cognitive load.`;
       this.telemetry.emit(
         'architect',
         'thinking',
-        `Ingesting prompt (${rawPrompt.split(/\s+/).length} words). Analyzing cognitive load & identifying pedagogical misconceptions.`,
-        `Input: "${title}" [${subject}]`,
+        inputDesc,
+        `Input: "${assignmentData.title}" [${subject}]`,
         0,
         engineLabel
       );
       
-      const architectResult = await this.runTaskArchitect(rawInput, apiKey);
+      const architectResult = await this.runTaskArchitect({
+        ...rawInput,
+        title: assignmentData.title,
+        rawPrompt: assignmentData.rawPrompt,
+        attachment
+      }, apiKey);
       assignmentData.subtasks = architectResult.subtasks;
       assignmentData.pitfalls = architectResult.pitfalls;
       assignmentData.totalEstimatedMinutes = architectResult.totalEstimatedMinutes;
+      assignmentData.walkthroughSummary = architectResult.walkthroughSummary || '';
+      assignmentData.qaAnswers = architectResult.qaAnswers || [];
+      assignmentData.engineType = architectResult.engineType || engineLabel;
       
       const t1Latency = Date.now() - t1Start;
       this.telemetry.emit(
@@ -231,6 +258,90 @@ class ScholarSwarmOrchestrator {
   }
 
   heuristicArchitect(rawInput) {
+    const baseResult = this.buildHeuristicArchitectBase(rawInput);
+    const qaBundle = this.buildHeuristicQA(rawInput, baseResult.subtasks);
+    return {
+      ...baseResult,
+      walkthroughSummary: qaBundle.walkthroughSummary,
+      qaAnswers: qaBundle.qaAnswers,
+      engineType: 'Local Heuristic Knowledge Engine'
+    };
+  }
+
+  buildHeuristicQA(rawInput, subtasks) {
+    const { title, subject, rawPrompt = '', attachment = null } = rawInput;
+    const text = (rawPrompt || '').trim();
+    const qaAnswers = [];
+
+    // Extract explicit questions or numbered/bulleted items from the student's text/file
+    const lines = text
+      .split(/\r?\n+/)
+      .map(l => l.trim())
+      .filter(l => l.length >= 6);
+
+    const extractedItems = [];
+    lines.forEach(line => {
+      const clean = line.replace(/^[\s•\-\*]+/, '').replace(/^(?:Q\d+[:.\)]\s*|\d+[\.\)]\s*)/i, '').trim();
+      if (!clean) return;
+      if (line.includes('?') || /^(?:Q\d+|\d+[\.\)]|[-•\*])/i.test(line)) {
+        extractedItems.push(clean);
+      }
+    });
+
+    // Also pull sentence-level questions if written in a single paragraph
+    if (extractedItems.length === 0 && text.includes('?')) {
+      const qMatches = text.match(/[^.!?\n]{8,}\?/g) || [];
+      qMatches.forEach(q => extractedItems.push(q.trim()));
+    }
+
+    const subjectGuidance = {
+      apush: 'Anchor your answer with specific historical context, cite evidence from the source/era, and explain the author\'s point of view or purpose (HIPP).',
+      bio: 'Connect the biological structure to its function, trace the inputs/outputs of the pathway, and support claims with experimental data or controls.',
+      math: 'Define all known and unknown variables first, write the governing equation, show every algebraic/calculus step cleanly, and include units in the final justification.',
+      lit: 'Quote short key phrases (3–5 words), name the literary device or structural shift, and explain how it deepens the central theme or character tension.',
+      chem: 'Check stoichiometry and significant figures, identify limiting reactants or equilibrium shifts, and justify results using molecular interactions.',
+      general: 'Start with a direct claim that answers the prompt, back it up with concrete evidence or calculations, and verify each requirement against the rubric.'
+    };
+
+    const guideTip = subjectGuidance[subject] || subjectGuidance.general;
+
+    if (attachment && attachment.isImage) {
+      qaAnswers.push({
+        question: `Attached Picture: "${attachment.name}"`,
+        answer: `Your picture is loaded side-by-side in the walkthrough below so you can follow each step while looking at it. For automatic AI reading/OCR of handwritten or photographed worksheets, add your free Google Gemini API key in the sparkle Settings menu (top-left sidebar). ${guideTip}`
+      });
+    } else if (attachment && attachment.textContent) {
+      qaAnswers.push({
+        question: `Uploaded File Analyzed: "${attachment.name}"`,
+        answer: `Extracted ${attachment.textContent.split(/\s+/).filter(Boolean).length} words directly from your file and structured them into ${subtasks.length} step-by-step tasks below. ${guideTip}`
+      });
+    }
+
+    // Answer each extracted question/guideline efficiently
+    extractedItems.slice(0, 6).forEach((item, idx) => {
+      const linkedStep = subtasks[idx % subtasks.length];
+      qaAnswers.push({
+        question: item,
+        answer: `How to solve / address this efficiently: ${guideTip} Start with "${linkedStep ? linkedStep.title : 'Step 1'}" — ${linkedStep ? linkedStep.description : 'break the requirement into a clear claim, supporting evidence/work, and a quick accuracy check.'}`
+      });
+    });
+
+    // Always include a clear overview Q&A if none were extracted
+    if (qaAnswers.length === 0) {
+      qaAnswers.push({
+        question: `What is the fastest, cleanest way to complete "${title}"?`,
+        answer: `Follow the ${subtasks.length} steps in order (${subtasks.reduce((s, t) => s + t.durationMinutes, 0)} mins total). ${guideTip}`
+      });
+    }
+
+    const walkthroughSummary = attachment
+      ? `Ready to walk through "${title}" using your ${attachment.isImage ? 'pasted picture' : 'uploaded file'} (${attachment.name}) in ${subtasks.length} guided steps.`
+      : `Ready to walk through "${title}" in ${subtasks.length} focused steps (${subtasks.reduce((s, t) => s + t.durationMinutes, 0)} mins total) with direct answers to your questions and guidelines.`;
+
+    return { walkthroughSummary, qaAnswers };
+  }
+
+  buildHeuristicArchitectBase(rawInput) {
     const { title, subject, rawPrompt } = rawInput;
     const lower = (title + ' ' + rawPrompt).toLowerCase();
 
@@ -514,26 +625,38 @@ class ScholarSwarmOrchestrator {
     };
   }
 
-  // Live Gemini API Integration (NFR-3)
+  // Live Gemini API Integration (Multimodal Vision + Text Q&A + Step-by-Step Walkthrough)
   async callGeminiArchitect(rawInput, apiKey) {
-    const prompt = `You are Task Architect, an expert academic executive-function AI agent for high school AP/Honors students.
-Deconstruct this assignment into atomic micro-tasks of 15 to 35 minutes each.
-Provide cognitive energy requirement ('High', 'Medium', or 'Low') for each task.
-Identify 2 course-specific pedagogical pitfalls (traps high school students fall into, with actionable mitigations).
+    const hasAttachment = !!(rawInput.attachment && rawInput.attachment.base64 && rawInput.attachment.type);
+    const prompt = `You are Task Architect, an expert high-school study copilot in ScholarFlow AI.
+${hasAttachment ? 'The student pasted/uploaded a picture or file of their assignment! Read EVERY visible question, instruction, problem, and guideline in the attached image/file carefully.' : 'Read the student\'s assignment prompt, questions, and guidelines carefully.'}
+
+Your job:
+1. Write a clear, plain-English "walkthroughSummary" (1–2 sentences) explaining what the assignment is asking.
+2. Break the assignment into 3 to 6 step-by-step walkthrough tasks ("subtasks") of 15 to 35 minutes each so the student can walk through it smoothly from start to finish.
+3. In "qaAnswers", efficiently and accurately answer EVERY question, problem, or guideline the student asked or showed in the prompt/file/picture (clear, direct, step-by-step explanations).
+4. Identify 2 course-specific pedagogical pitfalls (common mistakes to watch out for, with mitigations).
 
 Assignment Title: "${rawInput.title}"
 Subject: "${rawInput.subject}"
-Assignment Prompt/Rubric: "${rawInput.rawPrompt}"
+Student Prompt / Questions / Guidelines: "${rawInput.rawPrompt || 'Analyze the attached file/picture and walk me through everything on it.'}"
 
 Return ONLY a valid JSON object matching this schema:
 {
+  "walkthroughSummary": string,
   "totalEstimatedMinutes": number,
+  "qaAnswers": [
+    {
+      "question": string,
+      "answer": string
+    }
+  ],
   "subtasks": [
     {
       "sequenceOrder": number,
       "title": string,
       "description": string,
-      "durationMinutes": number, // 15 to 35
+      "durationMinutes": number,
       "cognitiveLoad": "High" | "Medium" | "Low"
     }
   ],
@@ -546,11 +669,21 @@ Return ONLY a valid JSON object matching this schema:
   ]
 }`;
 
+    const parts = [{ text: prompt }];
+    if (hasAttachment) {
+      parts.push({
+        inline_data: {
+          mime_type: rawInput.attachment.type,
+          data: rawInput.attachment.base64
+        }
+      });
+    }
+
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
+        contents: [{ parts }],
         generationConfig: {
           responseMimeType: 'application/json'
         }
@@ -561,13 +694,126 @@ Return ONLY a valid JSON object matching this schema:
     const data = await response.json();
     const parsed = JSON.parse(data.candidates[0].content.parts[0].text);
     
-    parsed.subtasks = parsed.subtasks.map((s, idx) => ({
+    parsed.subtasks = (parsed.subtasks || []).map((s, idx) => ({
       ...s,
       id: 'sub-' + Date.now() + '-' + (idx + 1),
       completed: false
     }));
+    parsed.qaAnswers = Array.isArray(parsed.qaAnswers) ? parsed.qaAnswers : [];
+    parsed.walkthroughSummary = parsed.walkthroughSummary || `Guided walkthrough ready for "${rawInput.title}".`;
+    parsed.engineType = 'Google Gemini 2.5 Flash API';
 
     return parsed;
+  }
+
+  /**
+   * Answers follow-up questions directly inside the Assignment Guided Walkthrough.
+   * Uses Gemini 2.5 Flash (including attached picture/file when present) or efficient offline reasoning.
+   */
+  async answerAssignmentQuestion(assignment, userQuestion) {
+    const profile = window.scholarStorage.getProfile();
+    const apiKey = profile.geminiApiKey;
+
+    if (apiKey) {
+      try {
+        const stepsText = (assignment.subtasks || [])
+          .map((s, i) => `Step ${i + 1}: ${s.title} (${s.durationMinutes}m) - ${s.description}`)
+          .join('\n');
+
+        const prompt = `You are ScholarFlow AI's Assignment Walkthrough Assistant helping a high school student.
+Answer the student's question clearly, accurately, and efficiently based on their assignment and any attached image.
+
+Assignment Title: "${assignment.title}"
+Subject: "${assignment.subject}"
+Assignment Instructions / Notes: "${assignment.rawPrompt || ''}"
+Walkthrough Steps:
+${stepsText}
+
+Student Question: "${userQuestion}"
+
+Provide a clear, well-structured, concise answer with step-by-step reasoning where helpful.`;
+
+        const parts = [{ text: prompt }];
+        if (assignment.attachment && assignment.attachment.previewUrl && assignment.attachment.isImage) {
+          const commaIdx = assignment.attachment.previewUrl.indexOf(',');
+          if (commaIdx > -1) {
+            const meta = assignment.attachment.previewUrl.slice(0, commaIdx);
+            const mimeMatch = meta.match(/data:([^;]+);base64/);
+            parts.push({
+              inline_data: {
+                mime_type: mimeMatch ? mimeMatch[1] : 'image/jpeg',
+                data: assignment.attachment.previewUrl.slice(commaIdx + 1)
+              }
+            });
+          }
+        }
+
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts }] })
+        });
+
+        if (resp.ok) {
+          const d = await resp.json();
+          return {
+            reply: d.candidates[0].content.parts[0].text,
+            engineType: 'Google Gemini 2.5 Flash API'
+          };
+        }
+      } catch (err) {
+        console.warn('Gemini assignment Q&A fallback:', err);
+      }
+    }
+
+    // Efficient Offline Heuristic Answer grounded in the assignment's steps, pitfalls & prompt
+    const lowerQ = userQuestion.toLowerCase();
+    const steps = assignment.subtasks || [];
+    const pitfalls = assignment.pitfalls || [];
+
+    const stepMatch = lowerQ.match(/step\s*(\d+)/);
+    if (stepMatch) {
+      const idx = parseInt(stepMatch[1], 10) - 1;
+      if (steps[idx]) {
+        const s = steps[idx];
+        return {
+          reply: `**Step ${idx + 1}: ${s.title}** (${s.durationMinutes} mins • ${s.cognitiveLoad} Energy)\n\n${s.description}\n\n**Action Plan:** Focus on this step for ${s.durationMinutes} minutes, check your evidence/units, and click **Mark Done** when finished.`,
+          engineType: 'Local Heuristic Knowledge Engine'
+        };
+      }
+    }
+
+    if (lowerQ.includes('mistake') || lowerQ.includes('pitfall') || lowerQ.includes('rubric') || lowerQ.includes('avoid')) {
+      const pitText = pitfalls.length > 0
+        ? pitfalls.map((p, i) => `${i + 1}. **Avoid:** ${p.trap}\n   **Fix:** ${p.mitigation}`).join('\n\n')
+        : 'Double-check every prompt requirement, show intermediate reasoning, and verify formatting before submitting.';
+      return {
+        reply: `**Key Rubric Checks & Pitfalls for "${assignment.title}":**\n\n${pitText}`,
+        engineType: 'Local Heuristic Knowledge Engine'
+      };
+    }
+
+    const firstIncomplete = steps.find(s => !s.completed) || steps[0];
+    const matchedStep = steps.find(s => {
+      const words = lowerQ.split(/\s+/).filter(w => w.length > 3);
+      const hay = (s.title + ' ' + s.description).toLowerCase();
+      return words.some(w => hay.includes(w));
+    }) || firstIncomplete;
+
+    let reply = `**Guidance for "${assignment.title}":**\n\n`;
+    if (matchedStep) {
+      reply += `**Recommended Step:** ${matchedStep.title} (${matchedStep.durationMinutes}m)\n${matchedStep.description}\n\n`;
+    }
+    if (assignment.attachment && assignment.attachment.isImage) {
+      reply += `*Note:* You are using the Offline Study Engine. For direct AI vision reading of your attached picture (${assignment.attachment.name}), add a free Google Gemini API key in Settings (sparkle icon in the top-left sidebar).`;
+    } else {
+      reply += `**Next Move:** Apply this step directly to your question ("${userQuestion}"), draft your key evidence or calculation first, and verify it against the checklist.`;
+    }
+
+    return {
+      reply,
+      engineType: 'Local Heuristic Knowledge Engine'
+    };
   }
 
   // =========================================================================

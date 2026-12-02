@@ -404,11 +404,206 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
+  // Assignment Input Mode & Attachment State
+  let assignmentInputMode = 'file'; // 'file' | 'prompt'
+  let pendingAttachment = null; // { name, type, isImage, previewUrl, base64, textContent }
+  let currentWalkthroughStepIndex = 0;
+
+  const btnAsgModeFile = document.getElementById('btn-asg-mode-file');
+  const btnAsgModePrompt = document.getElementById('btn-asg-mode-prompt');
+  const asgModeFilePanel = document.getElementById('asg-mode-file-panel');
+  const asgModePromptPanel = document.getElementById('asg-mode-prompt-panel');
+  const asgDropzone = document.getElementById('asg-dropzone');
+  const asgFileInput = document.getElementById('asg-file-input');
+  const asgFilePreview = document.getElementById('asg-file-preview');
+  const asgPreviewImg = document.getElementById('asg-preview-img');
+  const asgPreviewFileIcon = document.getElementById('asg-preview-file-icon');
+  const asgPreviewName = document.getElementById('asg-preview-name');
+  const asgPreviewMeta = document.getElementById('asg-preview-meta');
+  const btnRemoveAsgFile = document.getElementById('btn-remove-asg-file');
+  const inputFileQuestions = document.getElementById('input-file-questions');
+
+  function setAssignmentInputMode(mode) {
+    assignmentInputMode = mode;
+    if (mode === 'file') {
+      if (btnAsgModeFile) btnAsgModeFile.className = 'px-2.5 py-1 rounded-md font-semibold bg-indigo-600 text-white shadow-xs transition flex items-center space-x-1';
+      if (btnAsgModePrompt) btnAsgModePrompt.className = 'px-2.5 py-1 rounded-md font-semibold text-slate-600 hover:text-slate-900 transition flex items-center space-x-1';
+      if (asgModeFilePanel) asgModeFilePanel.classList.remove('hidden');
+      if (asgModePromptPanel) asgModePromptPanel.classList.add('hidden');
+    } else {
+      if (btnAsgModePrompt) btnAsgModePrompt.className = 'px-2.5 py-1 rounded-md font-semibold bg-indigo-600 text-white shadow-xs transition flex items-center space-x-1';
+      if (btnAsgModeFile) btnAsgModeFile.className = 'px-2.5 py-1 rounded-md font-semibold text-slate-600 hover:text-slate-900 transition flex items-center space-x-1';
+      if (asgModePromptPanel) asgModePromptPanel.classList.remove('hidden');
+      if (asgModeFilePanel) asgModeFilePanel.classList.add('hidden');
+    }
+  }
+
+  if (btnAsgModeFile) btnAsgModeFile.addEventListener('click', () => setAssignmentInputMode('file'));
+  if (btnAsgModePrompt) btnAsgModePrompt.addEventListener('click', () => setAssignmentInputMode('prompt'));
+
+  // Compress images cleanly so localStorage never overflows while keeping clear readability for Gemini Vision
+  function compressImageFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = reject;
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => resolve({ dataUrl: reader.result, mime: file.type || 'image/png' });
+        img.onload = () => {
+          const maxDim = 960;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          resolve({ dataUrl, mime: 'image/jpeg' });
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handleAssignmentFile(file) {
+    if (!file) return;
+    setAssignmentInputMode('file');
+
+    const isImage = file.type && file.type.startsWith('image/');
+    const isPdf = file.type === 'application/pdf' || (file.name && file.name.toLowerCase().endsWith('.pdf'));
+    const isText = (file.type && file.type.startsWith('text/')) || /\.(txt|md|csv|json)$/i.test(file.name || '');
+
+    if (isImage) {
+      const { dataUrl, mime } = await compressImageFile(file);
+      const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : '';
+      pendingAttachment = {
+        name: file.name || `pasted-screenshot-${Date.now()}.jpg`,
+        type: mime,
+        isImage: true,
+        previewUrl: dataUrl,
+        base64,
+        textContent: ''
+      };
+      if (asgPreviewImg) {
+        asgPreviewImg.src = dataUrl;
+        asgPreviewImg.classList.remove('hidden');
+      }
+      if (asgPreviewFileIcon) asgPreviewFileIcon.classList.add('hidden');
+      if (asgPreviewName) asgPreviewName.textContent = pendingAttachment.name;
+      if (asgPreviewMeta) asgPreviewMeta.textContent = `Picture attached (${Math.round(file.size / 1024)} KB) • Ready for walkthrough`;
+    } else if (isPdf) {
+      const dataUrl = await new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result);
+        r.onerror = rej;
+        r.readAsDataURL(file);
+      });
+      const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : '';
+      pendingAttachment = {
+        name: file.name || 'assignment.pdf',
+        type: 'application/pdf',
+        isImage: false,
+        previewUrl: null,
+        base64,
+        textContent: ''
+      };
+      if (asgPreviewImg) asgPreviewImg.classList.add('hidden');
+      if (asgPreviewFileIcon) asgPreviewFileIcon.classList.remove('hidden');
+      if (asgPreviewName) asgPreviewName.textContent = pendingAttachment.name;
+      if (asgPreviewMeta) asgPreviewMeta.textContent = `PDF attached (${Math.round(file.size / 1024)} KB) • Ready for walkthrough`;
+    } else if (isText) {
+      const textContent = await file.text();
+      pendingAttachment = {
+        name: file.name || 'assignment-notes.txt',
+        type: file.type || 'text/plain',
+        isImage: false,
+        previewUrl: null,
+        base64: null,
+        textContent
+      };
+      if (asgPreviewImg) asgPreviewImg.classList.add('hidden');
+      if (asgPreviewFileIcon) asgPreviewFileIcon.classList.remove('hidden');
+      if (asgPreviewName) asgPreviewName.textContent = pendingAttachment.name;
+      const wc = textContent.trim() ? textContent.trim().split(/\s+/).length : 0;
+      if (asgPreviewMeta) asgPreviewMeta.textContent = `Text file read (${wc} words) • Ready for walkthrough`;
+    } else {
+      if (ingestAlert) {
+        ingestAlert.className = 'p-3 rounded-lg border bg-amber-50 border-amber-200 text-amber-800 text-xs block';
+        ingestAlert.textContent = 'Please paste or upload a Picture (PNG/JPG/WEBP), PDF, or Text file (TXT/MD/CSV).';
+      }
+      return;
+    }
+
+    if (asgFilePreview) asgFilePreview.classList.remove('hidden');
+    const titleEl = document.getElementById('input-title');
+    if (titleEl && !titleEl.value.trim()) {
+      titleEl.value = pendingAttachment.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
+    }
+    lucide.createIcons();
+  }
+
+  function clearPendingAttachment() {
+    pendingAttachment = null;
+    if (asgFileInput) asgFileInput.value = '';
+    if (asgFilePreview) asgFilePreview.classList.add('hidden');
+    if (asgPreviewImg) {
+      asgPreviewImg.src = '';
+      asgPreviewImg.classList.add('hidden');
+    }
+  }
+
+  if (btnRemoveAsgFile) btnRemoveAsgFile.addEventListener('click', clearPendingAttachment);
+
+  if (asgDropzone && asgFileInput) {
+    asgDropzone.addEventListener('click', () => asgFileInput.click());
+    asgFileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) handleAssignmentFile(e.target.files[0]);
+    });
+    asgDropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      asgDropzone.classList.add('border-indigo-500', 'bg-indigo-100/50');
+    });
+    asgDropzone.addEventListener('dragleave', () => {
+      asgDropzone.classList.remove('border-indigo-500', 'bg-indigo-100/50');
+    });
+    asgDropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      asgDropzone.classList.remove('border-indigo-500', 'bg-indigo-100/50');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleAssignmentFile(e.dataTransfer.files[0]);
+      }
+    });
+  }
+
+  // Global clipboard paste support (Ctrl+V a screenshot or file directly when on the Assignments tab!)
+  document.addEventListener('paste', (e) => {
+    if (currentView !== 'assignments') return;
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].kind === 'file') {
+        const file = items[i].getAsFile();
+        if (file) {
+          e.preventDefault();
+          handleAssignmentFile(file);
+          return;
+        }
+      }
+    }
+  });
+
   document.querySelectorAll('.preset-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const key = btn.getAttribute('data-preset');
       const p = PRESET_DATA[key];
       if (p) {
+        setAssignmentInputMode('prompt');
         document.getElementById('input-title').value = p.title;
         document.getElementById('select-subject').value = p.subject;
         document.getElementById('input-prompt').value = p.prompt;
@@ -430,8 +625,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const text = promptInput.value.trim();
     const count = text ? text.split(/\s+/).length : 0;
     if (wordCountDisplay) {
-      wordCountDisplay.textContent = `${count} words ${count < 10 ? '(min 10 required)' : '✓ Valid Scope'}`;
-      wordCountDisplay.className = count >= 10 ? 'text-[10px] text-emerald-700 font-semibold' : 'text-[10px] text-slate-400';
+      wordCountDisplay.textContent = count > 0 ? `${count} words ✓` : '0 words';
+      wordCountDisplay.className = count >= 5 ? 'text-[10px] text-emerald-700 font-semibold' : 'text-[10px] text-slate-400';
     }
   }
 
@@ -453,37 +648,49 @@ document.addEventListener('DOMContentLoaded', () => {
       const title = document.getElementById('input-title').value.trim();
       const subject = document.getElementById('select-subject').value;
       const dueDate = document.getElementById('input-duedate').value;
-      const rawPrompt = promptInput.value.trim();
+      const fileQuestions = inputFileQuestions ? inputFileQuestions.value.trim() : '';
+      const rawPrompt = assignmentInputMode === 'file' ? fileQuestions : (promptInput ? promptInput.value.trim() : '');
 
-      const wordCount = rawPrompt.split(/\s+/).length;
-      if (wordCount < 10) {
+      if (assignmentInputMode === 'file' && !pendingAttachment && !rawPrompt) {
         ingestAlert.className = 'p-3 rounded-lg border bg-rose-50 border-rose-200 text-rose-800 text-xs block';
-        ingestAlert.innerHTML = '⚠️ <strong>FR-1 Requirement:</strong> Prompt must contain at least 10 words for accurate cognitive load deconstruction.';
+        ingestAlert.innerHTML = '⚠️ Please paste/upload a file or picture, or switch to the <strong>Prompt / Questions</strong> tab to type your assignment.';
+        return;
+      }
+
+      if (assignmentInputMode === 'prompt' && (!rawPrompt || rawPrompt.split(/\s+/).filter(Boolean).length < 3)) {
+        ingestAlert.className = 'p-3 rounded-lg border bg-rose-50 border-rose-200 text-rose-800 text-xs block';
+        ingestAlert.innerHTML = '⚠️ Please enter your assignment prompt, questions, or guidelines (at least a few words).';
         return;
       }
 
       btnSubmitSwarm.disabled = true;
-      btnSubmitSwarm.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin"></i><span>4-Agent Swarm Deconstructing...</span>`;
+      btnSubmitSwarm.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Building Step-by-Step Walkthrough & Answers...</span>`;
       ingestAlert.className = 'p-3 rounded-lg border bg-indigo-50 border-indigo-100 text-indigo-900 text-xs block';
-      ingestAlert.innerHTML = '⚙️ <strong>Swarm Pipeline Active:</strong> Task Architect analyzing demands -> Temporal Strategist scheduling around extracurriculars -> Concept Coach synthesizing recall assets...';
+      ingestAlert.innerHTML = '⚙️ <strong>4-Agent Swarm Active:</strong> Reading your input, answering questions, building step-by-step walkthrough, and scheduling before bedtime...';
       lucide.createIcons();
 
       try {
         const result = await window.scholarSwarm.processAssignment({
-          title,
+          title: title || (pendingAttachment ? pendingAttachment.name.replace(/\.[^.]+$/, '') : 'New Assignment'),
           subject,
           dueDate,
-          rawPrompt
+          rawPrompt,
+          attachment: assignmentInputMode === 'file' ? pendingAttachment : null,
+          inputMode: assignmentInputMode
         });
 
         formIngest.reset();
+        clearPendingAttachment();
         document.getElementById('input-duedate').value = defaultDue;
         updateWordCount();
 
         ingestAlert.className = 'p-3 rounded-lg border bg-emerald-50 border-emerald-200 text-emerald-800 text-xs block';
-        ingestAlert.innerHTML = `✓ <strong>Success:</strong> Deconstructed "${escapeHtml(result.assignment.title)}" into ${result.assignment.subtasks.length} sequenced micro-tasks (${result.assignment.totalEstimatedMinutes}m total). All scheduled before bedtime!`;
+        ingestAlert.innerHTML = `✓ <strong>Walkthrough Ready:</strong> "${escapeHtml(result.assignment.title)}" broken into ${result.assignment.subtasks.length} guided steps (${result.assignment.totalEstimatedMinutes}m total). Follow along on the right!`;
 
         currentSelectedAssignmentId = result.assignment.id;
+        currentWalkthroughStepIndex = 0;
+        const wtLog = document.getElementById('walkthrough-chat-log');
+        if (wtLog) { wtLog.innerHTML = ''; wtLog.classList.add('hidden'); }
         syncGamification();
         renderAssignmentsView();
 
@@ -492,13 +699,197 @@ document.addEventListener('DOMContentLoaded', () => {
         ingestAlert.innerHTML = `⚠️ <strong>Error during swarm execution:</strong> ${escapeHtml(err.message)}`;
       } finally {
         btnSubmitSwarm.disabled = false;
-        btnSubmitSwarm.innerHTML = `<i data-lucide="play" class="w-4 h-4 fill-white"></i><span>Deconstruct into Micro-Tasks with Swarm</span>`;
+        btnSubmitSwarm.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4"></i><span>Break Down & Walk Me Through It</span>`;
         lucide.createIcons();
       }
     });
   }
 
+  // Guided Walkthrough Panel Renderer & Interactive Controls
+  function renderWalkthroughPanel() {
+    const assignments = window.scholarStorage.getAssignments();
+    const activeAsg = assignments.find(a => a.id === currentSelectedAssignmentId) || assignments[0];
+
+    const titleEl = document.getElementById('walkthrough-asg-title');
+    const engineBadge = document.getElementById('walkthrough-engine-badge');
+    const summaryEl = document.getElementById('walkthrough-summary');
+    const counterEl = document.getElementById('walkthrough-step-counter');
+    const attachBox = document.getElementById('walkthrough-attachment-box');
+    const attachName = document.getElementById('walkthrough-attachment-name');
+    const attachImg = document.getElementById('walkthrough-attachment-img');
+    const attachText = document.getElementById('walkthrough-attachment-text');
+
+    const stepMeta = document.getElementById('walkthrough-step-meta');
+    const stepStatus = document.getElementById('walkthrough-step-status');
+    const stepTitle = document.getElementById('walkthrough-step-title');
+    const stepDesc = document.getElementById('walkthrough-step-desc');
+    const btnPrev = document.getElementById('btn-wt-prev');
+    const btnNext = document.getElementById('btn-wt-next');
+    const btnComplete = document.getElementById('btn-wt-complete');
+
+    const qaSection = document.getElementById('walkthrough-qa-section');
+    const qaList = document.getElementById('walkthrough-qa-list');
+
+    if (!activeAsg) {
+      if (titleEl) titleEl.textContent = 'No assignment selected yet';
+      if (stepTitle) stepTitle.textContent = 'Upload a picture/file or type a prompt to start!';
+      return;
+    }
+
+    currentSelectedAssignmentId = activeAsg.id;
+    const steps = activeAsg.subtasks || [];
+    if (currentWalkthroughStepIndex >= steps.length) currentWalkthroughStepIndex = Math.max(0, steps.length - 1);
+    if (currentWalkthroughStepIndex < 0) currentWalkthroughStepIndex = 0;
+
+    if (titleEl) titleEl.textContent = activeAsg.title;
+    if (engineBadge) {
+      const isGemini = (activeAsg.engineType || '').includes('Gemini');
+      engineBadge.textContent = isGemini ? 'Gemini AI' : 'Offline Engine';
+      engineBadge.className = isGemini
+        ? 'text-[9px] font-mono px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 shrink-0'
+        : 'text-[9px] font-mono px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100 shrink-0';
+    }
+    if (summaryEl) {
+      summaryEl.textContent = activeAsg.walkthroughSummary || `Walk through "${activeAsg.title}" one focused step at a time (${activeAsg.totalEstimatedMinutes || 60} mins total).`;
+    }
+
+    // Attachment viewer inside walkthrough
+    if (attachBox) {
+      if (activeAsg.attachment && (activeAsg.attachment.previewUrl || activeAsg.attachment.textSnippet)) {
+        attachBox.classList.remove('hidden');
+        if (attachName) attachName.textContent = activeAsg.attachment.name || 'Attached File';
+        if (activeAsg.attachment.isImage && activeAsg.attachment.previewUrl) {
+          if (attachImg) { attachImg.src = activeAsg.attachment.previewUrl; attachImg.classList.remove('hidden'); }
+          if (attachText) attachText.classList.add('hidden');
+        } else if (activeAsg.attachment.textSnippet) {
+          if (attachText) { attachText.textContent = activeAsg.attachment.textSnippet; attachText.classList.remove('hidden'); }
+          if (attachImg) attachImg.classList.add('hidden');
+        }
+      } else {
+        attachBox.classList.add('hidden');
+      }
+    }
+
+    // Active step card
+    if (steps.length > 0) {
+      const step = steps[currentWalkthroughStepIndex];
+      if (counterEl) counterEl.textContent = `Step ${currentWalkthroughStepIndex + 1} of ${steps.length}`;
+      if (stepMeta) stepMeta.textContent = `${step.durationMinutes}m • ${step.cognitiveLoad} Energy${step.scheduledSlot ? ' • ' + step.scheduledSlot : ''}`;
+      if (stepStatus) {
+        stepStatus.textContent = step.completed ? '✓ Completed' : 'Up Next';
+        stepStatus.className = step.completed ? 'font-bold text-emerald-700' : 'font-bold text-indigo-600';
+      }
+      if (stepTitle) stepTitle.textContent = `${currentWalkthroughStepIndex + 1}. ${step.title}`;
+      if (stepDesc) stepDesc.textContent = step.description;
+      if (btnPrev) btnPrev.disabled = currentWalkthroughStepIndex === 0;
+      if (btnNext) btnNext.disabled = currentWalkthroughStepIndex >= steps.length - 1;
+      if (btnComplete) {
+        btnComplete.textContent = step.completed ? '✓ Completed' : 'Mark Done (+30 XP)';
+        btnComplete.className = step.completed
+          ? 'px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold transition'
+          : 'px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition shadow-xs';
+      }
+    }
+
+    // Direct Q&A answers list
+    if (qaSection && qaList) {
+      const qas = activeAsg.qaAnswers || [];
+      if (qas.length > 0) {
+        qaSection.classList.remove('hidden');
+        qaList.innerHTML = qas.map(qa => `
+          <div class="p-2.5 rounded-lg bg-white border border-slate-200 text-[11px] space-y-1">
+            <div class="font-bold text-[#172033]">Q: ${escapeHtml(qa.question)}</div>
+            <div class="text-slate-600 leading-relaxed">${escapeHtml(qa.answer)}</div>
+          </div>
+        `).join('');
+      } else {
+        qaSection.classList.add('hidden');
+        qaList.innerHTML = '';
+      }
+    }
+  }
+
+  const btnWtPrev = document.getElementById('btn-wt-prev');
+  const btnWtNext = document.getElementById('btn-wt-next');
+  const btnWtComplete = document.getElementById('btn-wt-complete');
+  const formWalkthroughAsk = document.getElementById('form-walkthrough-ask');
+  const inputWalkthroughQuestion = document.getElementById('input-walkthrough-question');
+  const walkthroughChatLog = document.getElementById('walkthrough-chat-log');
+
+  if (btnWtPrev) {
+    btnWtPrev.addEventListener('click', () => {
+      if (currentWalkthroughStepIndex > 0) {
+        currentWalkthroughStepIndex--;
+        renderWalkthroughPanel();
+      }
+    });
+  }
+
+  if (btnWtNext) {
+    btnWtNext.addEventListener('click', () => {
+      const asg = window.scholarStorage.getAssignments().find(a => a.id === currentSelectedAssignmentId);
+      if (asg && currentWalkthroughStepIndex + 1 < (asg.subtasks || []).length) {
+        currentWalkthroughStepIndex++;
+        renderWalkthroughPanel();
+      }
+    });
+  }
+
+  if (btnWtComplete) {
+    btnWtComplete.addEventListener('click', () => {
+      const asg = window.scholarStorage.getAssignments().find(a => a.id === currentSelectedAssignmentId);
+      if (!asg || !asg.subtasks || !asg.subtasks[currentWalkthroughStepIndex]) return;
+      const step = asg.subtasks[currentWalkthroughStepIndex];
+      window.scholarStorage.toggleMicroTask(asg.id, step.id);
+      window.scholarAudio.playTaskComplete();
+      if (!step.completed && currentWalkthroughStepIndex + 1 < asg.subtasks.length) {
+        currentWalkthroughStepIndex++;
+      }
+      syncGamification();
+      renderAssignmentsView();
+    });
+  }
+
+  if (formWalkthroughAsk && inputWalkthroughQuestion) {
+    formWalkthroughAsk.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const q = inputWalkthroughQuestion.value.trim();
+      if (!q) return;
+      const asg = window.scholarStorage.getAssignments().find(a => a.id === currentSelectedAssignmentId) || window.scholarStorage.getAssignments()[0];
+      if (!asg) return;
+
+      if (walkthroughChatLog) {
+        walkthroughChatLog.classList.remove('hidden');
+        const userDiv = document.createElement('div');
+        userDiv.className = 'p-2 rounded-lg bg-indigo-600 text-white ml-6';
+        userDiv.textContent = q;
+        walkthroughChatLog.appendChild(userDiv);
+
+        const loadingDiv = document.createElement('div');
+        loadingDiv.className = 'p-2 rounded-lg bg-white border border-slate-200 text-slate-400 italic';
+        loadingDiv.textContent = 'Answering...';
+        walkthroughChatLog.appendChild(loadingDiv);
+        walkthroughChatLog.scrollTop = walkthroughChatLog.scrollHeight;
+
+        inputWalkthroughQuestion.value = '';
+        const resp = await window.scholarSwarm.answerAssignmentQuestion(asg, q);
+        loadingDiv.remove();
+
+        const ansDiv = document.createElement('div');
+        ansDiv.className = 'p-2.5 rounded-lg bg-white border border-indigo-200 text-slate-800 space-y-1';
+        const formatted = escapeHtml(resp.reply)
+          .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+          .replace(/\*(.*?)\*/g, '<em>$1</em>')
+          .replace(/\n/g, '<br>');
+        ansDiv.innerHTML = `<div class="leading-relaxed">${formatted}</div>`;
+        walkthroughChatLog.appendChild(ansDiv);
+        walkthroughChatLog.scrollTop = walkthroughChatLog.scrollHeight;
+      }
+    });
+  }
+
   function renderAssignmentsView() {
+    renderWalkthroughPanel();
     const listEl = document.getElementById('assignments-accordion-list');
     const assignmentsCountBadge = document.getElementById('assignments-count-badge');
     const assignments = window.scholarStorage.getAssignments();
@@ -609,6 +1000,15 @@ document.addEventListener('DOMContentLoaded', () => {
           </button>
         </div>
       `;
+
+      card.querySelector('.assignment-header').addEventListener('click', () => {
+        currentSelectedAssignmentId = asg.id;
+        currentWalkthroughStepIndex = 0;
+        const wtLog = document.getElementById('walkthrough-chat-log');
+        if (wtLog) { wtLog.innerHTML = ''; wtLog.classList.add('hidden'); }
+        renderAssignmentsView();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
 
       card.querySelector('.btn-select-for-study').addEventListener('click', () => {
         currentSelectedAssignmentId = asg.id;
