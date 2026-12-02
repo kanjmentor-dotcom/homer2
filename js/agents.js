@@ -51,6 +51,96 @@ const SUBJECT_CONFIG = {
 class ScholarSwarmOrchestrator {
   constructor() {
     this.telemetry = window.scholarTelemetry;
+    this._resolvedGeminiModel = null;
+  }
+
+  /**
+   * Smart Gemini REST caller with automatic live model discovery & fallback.
+   * Prevents 404 failures when older Gemini model IDs (e.g. gemini-2.0-flash / gemini-2.5-flash) are retired.
+   */
+  async callGeminiSmart(apiKey, parts, { json = false, maxOutputTokens = 8192 } = {}) {
+    const baseCandidates = this._resolvedGeminiModel
+      ? [this._resolvedGeminiModel, 'gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash']
+      : ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
+    const tried = new Set();
+    let lastError = null;
+
+    const tryModel = async (modelName) => {
+      const cleanName = modelName.replace(/^models\//, '');
+      if (tried.has(cleanName)) return null;
+      tried.add(cleanName);
+
+      const body = { contents: [{ parts }] };
+      if (json || maxOutputTokens) {
+        body.generationConfig = {};
+        if (json) body.generationConfig.responseMimeType = 'application/json';
+        if (maxOutputTokens) body.generationConfig.maxOutputTokens = maxOutputTokens;
+      }
+
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${cleanName}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data && data.candidates && data.candidates[0] && data.candidates[0].content) {
+          this._resolvedGeminiModel = cleanName;
+          const text = data.candidates[0].content.parts.map(p => p.text || '').join('').trim();
+          return { text, modelName: cleanName };
+        }
+        lastError = new Error(`Gemini (${cleanName}): Empty candidate response`);
+        return null;
+      }
+
+      const errText = await resp.text().catch(() => '');
+      let errMsg = `HTTP ${resp.status}`;
+      try {
+        const errJson = JSON.parse(errText);
+        if (errJson.error && errJson.error.message) errMsg = errJson.error.message;
+      } catch (_) {
+        if (errText) errMsg = errText.slice(0, 140);
+      }
+      lastError = new Error(`Gemini (${cleanName}): ${errMsg}`);
+      if (resp.status === 401 || resp.status === 403 || (resp.status === 400 && /api key/i.test(errMsg))) {
+        throw lastError;
+      }
+      return null;
+    };
+
+    for (const m of baseCandidates) {
+      const res = await tryModel(m);
+      if (res) return res;
+    }
+
+    // Dynamic model discovery if hardcoded candidates returned 404
+    try {
+      const listResp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+      if (listResp.ok) {
+        const listData = await listResp.json();
+        const available = (listData.models || [])
+          .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+          .map(m => (m.name || '').replace(/^models\//, ''))
+          .filter(Boolean);
+
+        // Prefer newest flash models, then pro models
+        const ranked = [
+          ...available.filter(n => /flash/i.test(n) && !/lite|8b|tts|image|audio|embedding/i.test(n)).reverse(),
+          ...available.filter(n => /flash/i.test(n)).reverse(),
+          ...available.filter(n => /gemini/i.test(n)).reverse()
+        ];
+
+        for (const m of ranked.slice(0, 4)) {
+          const res = await tryModel(m);
+          if (res) return res;
+        }
+      }
+    } catch (discErr) {
+      console.warn('Gemini model auto-discovery failed:', discErr);
+    }
+
+    throw lastError || new Error('No compatible Gemini model responded.');
   }
 
   /**
@@ -613,8 +703,12 @@ class ScholarSwarmOrchestrator {
       }
     }
 
-    // F. Linear Equation: e.g., "2x + 5 = 15" or "3x - 4 = x + 8"
-    const linMatch = text.match(/([+\-]?[0-9a-zA-Z\.\s\+\-\*]+=[+\-]?[0-9a-zA-Z\.\s\+\-\*]+)/);
+    // F. Linear Equation: e.g., "Solve 2x + 5 = 15" or "3x - 4 = x + 8"
+    const strippedForLinear = text
+      .replace(/^(?:solve\s+for\s+[a-zA-Z]\s*[:,-]?\s*|solve\s+|find\s+[a-zA-Z]\s*[:,-]?\s*|what\s+is\s+[a-zA-Z]\s+(?:if|when|in)\s+)/i, '')
+      .replace(/[?!.]+$/, '')
+      .trim();
+    const linMatch = strippedForLinear.match(/([+\-]?[0-9a-zA-Z\.\s\+\-\*]+=[+\-]?[0-9a-zA-Z\.\s\+\-\*]+)/);
     if (linMatch && !linMatch[1].includes('^')) {
       const eq = linMatch[1].replace(/\s+/g, '');
       const vars = eq.match(/[a-zA-Z]/g);
@@ -1052,47 +1146,7 @@ Return ONLY a valid JSON object matching this schema:
       });
     }
 
-    const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash'];
-    let lastError = null;
-    let data = null;
-
-    for (const modelName of modelsToTry) {
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            maxOutputTokens: 8192
-          }
-        })
-      });
-
-      if (response.ok) {
-        data = await response.json();
-        break;
-      } else {
-        const errText = await response.text().catch(() => '');
-        let errMsg = `HTTP ${response.status}`;
-        try {
-          const errJson = JSON.parse(errText);
-          if (errJson.error && errJson.error.message) errMsg = errJson.error.message;
-        } catch (_) {
-          if (errText) errMsg = errText.slice(0, 140);
-        }
-        lastError = new Error(`Gemini (${modelName}): ${errMsg}`);
-        if (response.status === 400 || response.status === 401 || response.status === 403) {
-          throw lastError; // Auth / bad key error — don't bother retrying another model
-        }
-      }
-    }
-
-    if (!data || !data.candidates || !data.candidates[0] || !data.candidates[0].content) {
-      throw lastError || new Error('Gemini returned an empty response.');
-    }
-
-    const rawText = data.candidates[0].content.parts.map(p => p.text || '').join('').trim();
+    const { text: rawText, modelName } = await this.callGeminiSmart(apiKey, parts, { json: true, maxOutputTokens: 8192 });
     const cleanJson = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
     const parsed = JSON.parse(cleanJson);
     
@@ -1103,7 +1157,7 @@ Return ONLY a valid JSON object matching this schema:
     }));
     parsed.qaAnswers = Array.isArray(parsed.qaAnswers) ? parsed.qaAnswers : [];
     parsed.walkthroughSummary = parsed.walkthroughSummary || `Guided walkthrough ready for "${rawInput.title}".`;
-    parsed.engineType = 'Google Gemini 2.5 Flash API';
+    parsed.engineType = `Google Gemini (${modelName})`;
 
     return parsed;
   }
@@ -1142,27 +1196,19 @@ Provide a clear, well-structured, concise answer with step-by-step reasoning whe
             const meta = assignment.attachment.previewUrl.slice(0, commaIdx);
             const mimeMatch = meta.match(/data:([^;]+);base64/);
             parts.push({
-              inline_data: {
-                mime_type: mimeMatch ? mimeMatch[1] : 'image/jpeg',
+              inlineData: {
+                mimeType: mimeMatch ? mimeMatch[1] : 'image/jpeg',
                 data: assignment.attachment.previewUrl.slice(commaIdx + 1)
               }
             });
           }
         }
 
-        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts }] })
-        });
-
-        if (resp.ok) {
-          const d = await resp.json();
-          return {
-            reply: d.candidates[0].content.parts[0].text,
-            engineType: 'Google Gemini 2.5 Flash API'
-          };
-        }
+        const { text, modelName } = await this.callGeminiSmart(apiKey, parts, { json: false, maxOutputTokens: 4096 });
+        return {
+          reply: text,
+          engineType: `Google Gemini (${modelName})`
+        };
       } catch (err) {
         console.warn('Gemini assignment Q&A fallback:', err);
       }
@@ -1552,18 +1598,8 @@ Return ONLY a JSON object matching this schema:
   ]
 }`;
 
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json' }
-      })
-    });
-
-    if (!response.ok) throw new Error(`Gemini Coach API error: ${response.status}`);
-    const data = await response.json();
-    const parsed = JSON.parse(data.candidates[0].content.parts[0].text);
+    const { text: rawCoachText } = await this.callGeminiSmart(apiKey, [{ text: prompt }], { json: true, maxOutputTokens: 4096 });
+    const parsed = JSON.parse(rawCoachText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim());
 
     parsed.flashcards = parsed.flashcards.map((f, i) => ({
       ...f,
@@ -1673,28 +1709,17 @@ STRICT GROUNDING RULES:
 Output ONLY a valid JSON object matching this exact schema, with NO markdown code fences or backticks:
 {"cards": [{"retrievalPrompt": "Question...", "mechanisticExplanation": "Explanatory answer..."}]}`;
 
-        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: sysPrompt }] }]
-          })
-        });
-
-        if (resp.ok) {
-          const d = await resp.json();
-          const raw = d.candidates[0].content.parts[0].text.trim();
-          const clean = raw.replace(/^```json\s*/, '').replace(/```\s*$/, '').trim();
-          const parsed = JSON.parse(clean);
-          if (Array.isArray(parsed.cards) && parsed.cards.length > 0) {
-            cards = parsed.cards.slice(0, targetCount).map((c, i) => ({
-              id: 'fc-ai-' + Date.now() + '-' + (i + 1),
-              retrievalPrompt: c.retrievalPrompt,
-              mechanisticExplanation: c.mechanisticExplanation,
-              masteryLevel: 0
-            }));
-            usedEngine = 'Google Gemini 2.5 Flash API';
-          }
+        const { text: rawFcText, modelName } = await this.callGeminiSmart(apiKey, [{ text: sysPrompt }], { json: true, maxOutputTokens: 4096 });
+        const clean = rawFcText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+        const parsed = JSON.parse(clean);
+        if (Array.isArray(parsed.cards) && parsed.cards.length > 0) {
+          cards = parsed.cards.slice(0, targetCount).map((c, i) => ({
+            id: 'fc-ai-' + Date.now() + '-' + (i + 1),
+            retrievalPrompt: c.retrievalPrompt,
+            mechanisticExplanation: c.mechanisticExplanation,
+            masteryLevel: 0
+          }));
+          usedEngine = `Google Gemini (${modelName})`;
         }
       } catch (err) {
         console.warn('Gemini topic flashcards error, falling back to heuristic engine:', err);
@@ -2148,21 +2173,11 @@ STRICT ACADEMIC INTEGRITY DIRECTIVE: Under NO circumstances should you write ess
 Assignment Context: "${assignmentContext.title}" (${assignmentContext.subject})
 Student Question: "${studentQuestion}"`;
 
-        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: sysPrompt }] }]
-          })
-        });
-
-        if (resp.ok) {
-          const d = await resp.json();
-          return {
-            reply: d.candidates[0].content.parts[0].text,
-            refusedDirectAnswer: false
-          };
-        }
+        const { text: socraticText } = await this.callGeminiSmart(apiKey, [{ text: sysPrompt }], { json: false, maxOutputTokens: 2048 });
+        return {
+          reply: socraticText,
+          refusedDirectAnswer: false
+        };
       } catch (e) {
         console.warn('Gemini chat fallback:', e);
       }
