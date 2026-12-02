@@ -366,8 +366,8 @@
                 </div>
                 <h3 class="text-xs font-bold uppercase tracking-wider text-[#172033]">Today's Priority Focus Queue</h3>
               </div>
-              <button class="btn-goto-view text-xs text-indigo-600 hover:text-indigo-800 font-semibold" data-view="standup">
-                Open Standup & Timer &rarr;
+              <button class="btn-goto-view text-xs text-indigo-600 hover:text-indigo-800 font-semibold" data-view="progress">
+                Open Focus Timer & Tasks &rarr;
               </button>
             </div>
 
@@ -376,7 +376,7 @@
             </div>
           </div>
 
-          <!-- Right Column: Active Coursework & Swarm Status (5 cols) -->
+          <!-- Right Column: Active Coursework & Study Helpers (5 cols) -->
           <div class="lg:col-span-5 space-y-6">
             
             <!-- Active Coursework Milestones -->
@@ -398,56 +398,278 @@
               </div>
             </div>
 
-            <!-- AI Agent Activity Status Card (Visually Distinct Lavender Panel) -->
-            <div class="agent-panel-tinted p-5 space-y-3">
-              <div class="flex items-center justify-between pb-2 border-b border-indigo-100">
+            <!-- Collapsible AI Study Helpers Summary -->
+            <details class="agent-panel-tinted p-4 group">
+              <summary class="flex items-center justify-between cursor-pointer list-none select-none">
                 <div class="flex items-center space-x-2">
                   <div class="w-6 h-6 rounded-md bg-indigo-100 flex items-center justify-center text-indigo-700">
                     <i data-lucide="network" class="w-3.5 h-3.5"></i>
                   </div>
-                  <h3 class="text-xs font-bold uppercase tracking-wider text-[#172033]">AI Swarm Status</h3>
+                  <span class="text-xs font-bold text-[#172033]">Behind the Scenes: 4 AI Study Helpers</span>
                 </div>
-                <button class="btn-goto-view text-xs text-indigo-600 hover:text-indigo-800 font-semibold flex items-center space-x-1" data-view="swarm">
-                  <span>Monitor</span>
-                  <i data-lucide="chevron-right" class="w-3 h-3"></i>
+                <span class="text-[11px] font-semibold text-indigo-600 flex items-center space-x-1">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
+                  <span>Ready</span>
+                </span>
+              </summary>
+
+              <div class="pt-3 mt-3 border-t border-indigo-100 space-y-2.5">
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                  <div class="p-2.5 rounded-lg bg-white border border-[#E2E8F0]">
+                    <div class="font-bold text-[#172033] text-[11px]">Task Architect</div>
+                    <div class="text-[10px] text-slate-500">Breaks down homework</div>
+                  </div>
+                  <div class="p-2.5 rounded-lg bg-white border border-[#E2E8F0]">
+                    <div class="font-bold text-[#172033] text-[11px]">Temporal Strategist</div>
+                    <div class="text-[10px] text-slate-500">Protects your bedtime</div>
+                  </div>
+                  <div class="p-2.5 rounded-lg bg-white border border-[#E2E8F0]">
+                    <div class="font-bold text-[#172033] text-[11px]">Concept Coach</div>
+                    <div class="text-[10px] text-slate-500">Creates cards & quizzes</div>
+                  </div>
+                  <div class="p-2.5 rounded-lg bg-white border border-[#E2E8F0]">
+                    <div class="font-bold text-[#172033] text-[11px]">Standup Coach</div>
+                    <div class="text-[10px] text-slate-500">Guides focus sprints</div>
+                  </div>
+                </div>
+                <button class="btn-goto-view w-full py-2 rounded-lg bg-white hover:bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-semibold transition" data-view="swarm">
+                  Inspect Live Swarm Monitor & Telemetry &rarr;
                 </button>
               </div>
+            </details>
 
-              <div class="grid grid-cols-2 gap-2 text-xs">
-                <div class="p-2.5 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-between shadow-xs">
-                  <div>
-                    <div class="font-bold text-[#172033] text-[11px]">Task Architect</div>
-                    <div class="text-[10px] text-slate-500">Cognitive deconstruction</div>
-                  </div>
-                  <span class="w-2 h-2 rounded-full bg-emerald-500" title="Ready"></span>
+          </div>
+
+        </div>
+
+      </section>
+
+      <!-- ============================================================ -->
+      <!-- VIEW 2: FLASHCARDS (TOPIC-BASED GENERATOR & STUDY STUDIO) -->
+      <!-- ============================================================ -->
+      <section id="view-flashcards" class="app-view hidden space-y-6">
+
+        <!-- Header -->
+        <div class="saas-card p-6 bg-gradient-to-r from-white via-indigo-50/30 to-white flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1 max-w-2xl">
+            <div class="flex items-center space-x-2 text-indigo-700 text-xs font-bold uppercase tracking-wider">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span>Topic-Based Flashcard Generator</span>
+            </div>
+            <h2 class="text-xl md:text-2xl font-bold text-[#172033] tracking-tight">Study Any Topic with Smart Flashcards</h2>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              Enter any subject and topic below to instantly generate study flashcards — no assignment needed. Flip cards to test yourself, mark what you've mastered, and revisit saved decks anytime.
+            </p>
+          </div>
+          <button id="btn-fc-try-example" type="button" class="px-3.5 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition flex items-center space-x-1.5">
+            <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+            <span>Fill Example: Photosynthesis</span>
+          </button>
+        </div>
+
+        <!-- Generator Form + Saved Decks Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+          <!-- Flashcard Generation Form (7 cols) -->
+          <div class="lg:col-span-7 saas-card p-6 space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div class="flex items-center space-x-2">
+                <i data-lucide="plus-circle" class="w-4 h-4 text-indigo-600"></i>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-[#172033]">Generate a New Flashcard Set</h3>
+              </div>
+              <span class="text-[10px] font-mono text-slate-500" id="fc-gen-engine-hint">Ready</span>
+            </div>
+
+            <form id="form-generate-flashcards" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Subject</label>
+                  <select id="fc-gen-subject" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-[#172033] focus:outline-none focus:border-indigo-600 transition shadow-sm">
+                    <option value="bio">Biology</option>
+                    <option value="history">History</option>
+                    <option value="math">Mathematics</option>
+                    <option value="lit">Literature</option>
+                    <option value="general">Other</option>
+                  </select>
                 </div>
 
-                <div class="p-2.5 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-between shadow-xs">
-                  <div>
-                    <div class="font-bold text-[#172033] text-[11px]">Temporal Strategist</div>
-                    <div class="text-[10px] text-slate-500">Bedtime & routine</div>
-                  </div>
-                  <span class="w-2 h-2 rounded-full bg-emerald-500" title="Ready"></span>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Topic <span class="text-rose-500">*</span></label>
+                  <input type="text" id="fc-gen-topic" required placeholder="e.g., Photosynthesis, Civil War, Derivatives"
+                    class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-[#172033] focus:outline-none focus:border-indigo-600 transition shadow-sm">
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Your Study Information / Notes <span class="text-slate-400 font-normal">(Paste class notes, key terms, definitions, or paragraphs — cards are built directly from this!)</span></label>
+                <textarea id="fc-gen-details" rows="4" placeholder="Paste your notes here! Example:&#10;Light-dependent reactions: Occur in thylakoid membranes; use light and water to produce ATP, NADPH, and O2.&#10;Calvin cycle: Takes place in the stroma; uses ATP and NADPH to fix CO2 into glucose (G3P).&#10;Rubisco: Enzyme that attaches CO2 to RuBP during carbon fixation."
+                  class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-[#172033] focus:outline-none focus:border-indigo-600 transition shadow-sm leading-relaxed"></textarea>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Number of Flashcards</label>
+                  <select id="fc-gen-count" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-[#172033] focus:outline-none focus:border-indigo-600 transition shadow-sm">
+                    <option value="5">5 Flashcards</option>
+                    <option value="10" selected>10 Flashcards</option>
+                    <option value="15">15 Flashcards</option>
+                    <option value="20">20 Flashcards</option>
+                  </select>
                 </div>
 
-                <div class="p-2.5 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-between shadow-xs">
-                  <div>
-                    <div class="font-bold text-[#172033] text-[11px]">Concept Coach</div>
-                    <div class="text-[10px] text-slate-500">Active recall & quizzes</div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Difficulty</label>
+                  <select id="fc-gen-difficulty" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-[#172033] focus:outline-none focus:border-indigo-600 transition shadow-sm">
+                    <option value="Beginner">Beginner</option>
+                    <option value="Intermediate" selected>Intermediate</option>
+                    <option value="Advanced">Advanced</option>
+                  </select>
+                </div>
+              </div>
+
+              <button type="submit" id="btn-generate-flashcards"
+                class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm flex items-center justify-center space-x-2 transition active:scale-[0.99]">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <span>Generate Flashcards</span>
+              </button>
+
+              <div id="fc-gen-alert" class="hidden p-3 rounded-lg border text-xs leading-relaxed"></div>
+            </form>
+          </div>
+
+          <!-- Saved Flashcard Sets Shelf (5 cols) -->
+          <div class="lg:col-span-5 saas-card p-6 space-y-4 flex flex-col">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div class="flex items-center space-x-2">
+                <i data-lucide="library" class="w-4 h-4 text-indigo-600"></i>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-[#172033]">My Saved Flashcard Sets</h3>
+              </div>
+              <span class="text-[11px] font-mono text-slate-400" id="fc-sets-count">2 Sets</span>
+            </div>
+
+            <div id="fc-saved-sets-list" class="space-y-2.5 overflow-y-auto max-h-[300px] pr-1 flex-1">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Flashcard Study Studio -->
+        <div id="fc-study-studio" class="saas-card p-6 space-y-5">
+          <!-- Study Header -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div class="space-y-1">
+              <div class="flex items-center flex-wrap gap-2">
+                <span id="fc-active-subject-badge" class="text-[10px] uppercase font-bold px-2 py-0.5 rounded badge-bio">Biology</span>
+                <h3 id="fc-active-set-title" class="text-base font-bold text-[#172033]">Photosynthesis & Cellular Energetics</h3>
+                <span id="fc-active-difficulty-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">Intermediate</span>
+              </div>
+              <div class="flex items-center space-x-2 text-[11px] text-slate-500">
+                <span id="fc-active-engine-badge" class="inline-flex items-center px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100 font-medium text-[10px]">Offline Heuristic Engine</span>
+                <span>• Click the card to flip between question and answer</span>
+              </div>
+            </div>
+
+            <div class="flex items-center space-x-3 text-xs">
+              <span id="card-counter" class="font-mono font-bold text-[#172033]">Card 1 of 10</span>
+              <span id="card-mastery-badge" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Mastered: 0 / 10</span>
+            </div>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="space-y-1">
+            <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+              <div id="fc-progress-bar" class="bg-indigo-600 h-2 rounded-full transition-all duration-300" style="width: 10%"></div>
+            </div>
+          </div>
+
+          <!-- Active Card Container -->
+          <div id="fc-card-stage">
+            <div class="flashcard-scene max-w-2xl mx-auto my-2">
+              <div id="active-flashcard" class="flashcard-card">
+                <!-- Front Face -->
+                <div class="flashcard-face p-6">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="text-[10px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100 font-semibold">
+                      Question (Front)
+                    </span>
+                    <i data-lucide="rotate-3d" class="w-4 h-4 text-slate-400"></i>
                   </div>
-                  <span class="w-2 h-2 rounded-full bg-emerald-500" title="Ready"></span>
+                  <div class="my-auto py-6">
+                    <p id="card-front-text" class="text-base md:text-lg font-semibold text-[#172033] leading-relaxed text-center">
+                      Loading flashcard...
+                    </p>
+                  </div>
+                  <div class="text-[11px] text-slate-400 text-center flex items-center justify-center space-x-1">
+                    <i data-lucide="mouse-pointer" class="w-3.5 h-3.5"></i>
+                    <span>Click card to flip and check your answer</span>
+                  </div>
                 </div>
 
-                <div class="p-2.5 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-between shadow-xs">
-                  <div>
-                    <div class="font-bold text-[#172033] text-[11px]">Standup Coach</div>
-                    <div class="text-[10px] text-slate-500">Focus sprint queue</div>
+                <!-- Back Face -->
+                <div class="flashcard-face flashcard-face-back p-6">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="text-[10px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
+                      Explanation (Back)
+                    </span>
+                    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
                   </div>
-                  <span class="w-2 h-2 rounded-full bg-emerald-500" title="Ready"></span>
+                  <div class="my-auto py-4 overflow-y-auto max-h-48">
+                    <p id="card-back-text" class="text-xs md:text-sm text-slate-700 leading-relaxed">
+                      Loading explanation...
+                    </p>
+                  </div>
+                  <div class="text-[11px] text-slate-400 text-center">
+                    Mark whether you knew this card below
+                  </div>
                 </div>
               </div>
             </div>
 
+            <!-- Clear Controls Bar (Previous / Again / Mastered / Next) -->
+            <div class="flex flex-wrap items-center justify-between gap-3 max-w-2xl mx-auto pt-4">
+              <button id="btn-prev-card" class="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center space-x-1.5 transition shadow-sm">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                <span>Previous</span>
+              </button>
+
+              <div class="flex items-center space-x-2">
+                <button id="btn-card-struggled" class="px-4 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold flex items-center space-x-1.5 transition">
+                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                  <span>Again</span>
+                </button>
+                <button id="btn-card-mastered" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center space-x-1.5 transition shadow-sm">
+                  <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                  <span>Mastered</span>
+                </button>
+              </div>
+
+              <button id="btn-next-card" class="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center space-x-1.5 transition shadow-sm">
+                <span>Next</span>
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Completion Summary Panel -->
+          <div id="fc-completion-card" class="hidden max-w-xl mx-auto text-center py-8 px-6 rounded-2xl bg-indigo-50/60 border border-indigo-200 space-y-4">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+              <i data-lucide="trophy" class="w-6 h-6"></i>
+            </div>
+            <div class="space-y-1">
+              <h4 class="text-lg font-extrabold text-[#172033]">Great Study Session!</h4>
+              <p id="fc-completion-summary" class="text-xs text-slate-600">You mastered 8 out of 10 cards in this set.</p>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+              <button id="btn-fc-restart" class="px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center space-x-1.5 transition shadow-sm">
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                <span>Restart This Set</span>
+              </button>
+              <button id="btn-fc-new-set" class="px-4 py-2.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold flex items-center space-x-1.5 transition shadow-sm">
+                <i data-lucide="plus" class="w-4 h-4 text-indigo-600"></i>
+                <span>Generate Another Set</span>
+              </button>
+            </div>
           </div>
 
         </div>
@@ -612,6 +834,9 @@
             <p class="text-xs text-slate-600">
               High cognitive load tasks are placed early in open study blocks. All work is strictly terminated before your <span class="font-bold text-amber-800" id="planner-bedtime-text">10:30 PM</span> bedtime cutoff.
             </p>
+            <p id="planner-plain-summary" class="text-xs text-indigo-700 font-medium pt-1">
+              Your upcoming homework is automatically spaced around your activities so you finish every night before bedtime.
+            </p>
           </div>
 
           <div class="flex items-center space-x-2">
@@ -662,25 +887,25 @@
       </section>
 
       <!-- ============================================================ -->
-      <!-- VIEW 4: STUDY HALL (SOCRATIC CONCEPT COACH) -->
+      <!-- VIEW 5: QUIZZES & SOCRATIC COACH (TEST MY KNOWLEDGE) -->
       <!-- ============================================================ -->
-      <section id="view-studyhall" class="app-view hidden space-y-6">
+      <section id="view-quizzes" class="app-view hidden space-y-6">
         
         <!-- Header & Course Selector -->
         <div class="saas-card p-6 flex flex-wrap items-center justify-between gap-4">
-          <div class="space-y-1">
-            <div class="flex items-center space-x-2 text-indigo-700 text-xs font-bold uppercase tracking-wider">
-              <i data-lucide="brain-circuit" class="w-4 h-4"></i>
-              <span>Socratic Concept Coach</span>
+          <div class="space-y-1 max-w-xl">
+            <div class="flex items-center space-x-2 text-purple-700 text-xs font-bold uppercase tracking-wider">
+              <i data-lucide="check-square" class="w-4 h-4"></i>
+              <span>Concept Coach • Test Your Knowledge</span>
             </div>
-            <h2 class="text-xl font-bold text-slate-900 tracking-tight">Active Recall & Diagnostic Mastery</h2>
+            <h2 class="text-xl font-bold text-[#172033] tracking-tight">Practice Quizzes & Socratic Tutor</h2>
             <p class="text-xs text-slate-500">
-              Test conceptual mechanisms without passive rote memorization. The Socratic Assistant scaffolds your thinking while strictly refusing to ghostwrite or solve problems for you.
+              Check your understanding with multiple-choice questions and instant explanations, or ask the Socratic Tutor for step-by-step hints without giving away the answer.
             </p>
           </div>
 
           <div class="flex items-center space-x-2">
-            <label class="text-xs text-slate-600 font-semibold">Active Subject:</label>
+            <label class="text-xs text-slate-600 font-semibold">Subject / Assignment:</label>
             <select id="select-studyhall-asg" class="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm">
               <!-- Dynamically populated options -->
             </select>
@@ -689,102 +914,25 @@
 
         <!-- Mode Navigation Tabs -->
         <div class="flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs w-fit">
-          <button id="tab-btn-flashcards" class="study-tab-btn active px-4 py-2 rounded-lg font-semibold bg-white text-indigo-700 shadow-sm transition flex items-center space-x-1.5">
-            <i data-lucide="rotate-3d" class="w-4 h-4"></i>
-            <span>Active Recall (3D Cards)</span>
-          </button>
-          <button id="tab-btn-quizzes" class="study-tab-btn px-4 py-2 rounded-lg font-semibold text-slate-600 hover:text-slate-900 transition flex items-center space-x-1.5">
+          <button id="tab-btn-quizzes" class="study-tab-btn active px-4 py-2 rounded-lg font-semibold bg-white text-indigo-700 shadow-sm transition flex items-center space-x-1.5">
             <i data-lucide="check-square" class="w-4 h-4"></i>
-            <span>Diagnostic Mastery Quiz</span>
+            <span>Practice Quiz</span>
           </button>
           <button id="tab-btn-unstuck" class="study-tab-btn px-4 py-2 rounded-lg font-semibold text-slate-600 hover:text-slate-900 transition flex items-center space-x-1.5">
             <i data-lucide="shield-check" class="w-4 h-4"></i>
-            <span>Socratic Coach 🛡️</span>
+            <span>Socratic Tutor (Get Unstuck)</span>
           </button>
         </div>
 
-        <!-- TAB 1: 3D Active Recall Flashcards -->
-        <div id="tab-content-flashcards" class="study-tab-content saas-card p-6 space-y-4">
-          <div class="flex items-center justify-between text-xs text-slate-500">
-            <span id="card-counter" class="font-mono font-semibold text-slate-800">Card 1 of 2</span>
-            <div class="flex items-center space-x-3">
-              <span class="text-[11px] text-slate-400">Click card anywhere to flip</span>
-              <span id="card-mastery-badge" class="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">Mastery: Level 1</span>
-            </div>
-          </div>
-
-          <!-- 3D Flashcard Scene -->
-          <div class="flashcard-scene max-w-2xl mx-auto my-2">
-            <div id="active-flashcard" class="flashcard-card">
-              <!-- Front Face -->
-              <div class="flashcard-face p-6">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100 font-semibold">
-                    Retrieval Prompt (Front)
-                  </span>
-                  <i data-lucide="rotate-3d" class="w-4 h-4 text-slate-400"></i>
-                </div>
-                <div class="my-auto py-6">
-                  <p id="card-front-text" class="text-sm md:text-base font-semibold text-slate-900 leading-relaxed text-center">
-                    Loading retrieval prompt...
-                  </p>
-                </div>
-                <div class="text-[11px] text-slate-400 text-center flex items-center justify-center space-x-1">
-                  <i data-lucide="mouse-pointer" class="w-3.5 h-3.5"></i>
-                  <span>Click to reveal mechanistic explanation</span>
-                </div>
-              </div>
-
-              <!-- Back Face -->
-              <div class="flashcard-face flashcard-face-back p-6">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
-                    Mechanistic Explanation (Back)
-                  </span>
-                  <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
-                </div>
-                <div class="my-auto py-4 overflow-y-auto max-h-48">
-                  <p id="card-back-text" class="text-xs md:text-sm text-slate-700 leading-relaxed">
-                    Loading explanation...
-                  </p>
-                </div>
-                <div class="flex items-center justify-between pt-3 border-t border-slate-100 text-xs">
-                  <span class="text-slate-500 text-[11px]">Did you retrieve this correctly?</span>
-                  <div class="flex space-x-2">
-                    <button id="btn-card-struggled" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition">
-                      Again
-                    </button>
-                    <button id="btn-card-mastered" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">
-                      Mastered (+1)
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Card Controls -->
-          <div class="flex items-center justify-between max-w-2xl mx-auto pt-2">
-            <button id="btn-prev-card" class="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium flex items-center space-x-1.5 transition shadow-sm">
-              <i data-lucide="chevron-left" class="w-4 h-4"></i>
-              <span>Previous</span>
-            </button>
-            <button id="btn-next-card" class="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium flex items-center space-x-1.5 transition shadow-sm">
-              <span>Next</span>
-              <i data-lucide="chevron-right" class="w-4 h-4"></i>
-            </button>
-          </div>
-        </div>
-
-        <!-- TAB 2: Diagnostic Mastery Quiz -->
-        <div id="tab-content-quizzes" class="study-tab-content hidden saas-card p-6 space-y-4">
+        <!-- TAB 1: Diagnostic Mastery Quiz -->
+        <div id="tab-content-quizzes" class="study-tab-content saas-card p-6 space-y-4">
           <div class="max-w-2xl mx-auto space-y-4">
             <div class="flex items-center justify-between">
-              <span class="text-[10px] font-mono text-indigo-600 uppercase tracking-wider font-semibold">Diagnostic Concept Check</span>
+              <span class="text-[10px] font-mono text-indigo-600 uppercase tracking-wider font-semibold">Practice Question</span>
               <span id="quiz-question-counter" class="text-xs text-slate-500 font-mono">Question 1 of 1</span>
             </div>
 
-            <h3 id="quiz-question-text" class="text-sm md:text-base font-bold text-slate-900 leading-snug">
+            <h3 id="quiz-question-text" class="text-sm md:text-base font-bold text-[#172033] leading-snug">
               Question text loading...
             </h3>
 
@@ -798,14 +946,13 @@
           </div>
         </div>
 
-        <!-- TAB 3: Socratic Unstuck Assistant -->
+        <!-- TAB 2: Socratic Unstuck Assistant -->
         <div id="tab-content-unstuck" class="study-tab-content hidden saas-card p-6 space-y-4">
           <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start space-x-2.5">
             <i data-lucide="shield-check" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
             <div>
               <span class="font-bold">Academic Integrity Guardrail Active:</span>
-              The Socratic Coach will never generate completed answers, ghostwrite essays, or solve homework problems directly.
-              It provides guiding frameworks, analogies, and questions to build your independent mastery.
+              The Socratic Tutor guides you with hints, questions, and frameworks so you truly learn the material—it never writes essays or completes homework for you.
             </div>
           </div>
 
@@ -817,17 +964,17 @@
                 <span>Socratic Concept Coach</span>
               </div>
               <p class="text-slate-800">
-                Welcome! Which step, document, or mathematical equation are you stuck on right now? Share where your thinking is starting, and I'll give you a framework to solve it yourself.
+                Welcome! Which step, document, or math problem are you stuck on right now? Tell me what you've tried so far, and I'll guide you through it step by step.
               </p>
             </div>
           </div>
 
           <!-- Chat Input -->
           <form id="form-socratic-chat" class="flex space-x-2">
-            <input type="text" id="input-socratic-msg" placeholder="Ask for guidance on a concept, formula, or document perspective..."
+            <input type="text" id="input-socratic-msg" placeholder="Ask for guidance on a concept, formula, or essay step..."
               class="flex-1 bg-white border border-slate-200 rounded-lg px-4 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm">
             <button type="submit" class="px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center space-x-1.5 transition shadow-sm">
-              <span>Ask Coach</span>
+              <span>Ask Tutor</span>
               <i data-lucide="send" class="w-3.5 h-3.5"></i>
             </button>
           </form>
@@ -836,20 +983,20 @@
       </section>
 
       <!-- ============================================================ -->
-      <!-- VIEW 5: DAILY STANDUP & FOCUS ZONE (STANDUP COACH) -->
+      <!-- VIEW 6: MY PROGRESS & FOCUS STUDIO (STANDUP COACH) -->
       <!-- ============================================================ -->
-      <section id="view-standup" class="app-view hidden space-y-6">
+      <section id="view-progress" class="app-view hidden space-y-6">
         
-        <!-- Standup Header -->
+        <!-- Progress & Standup Header -->
         <div class="saas-card p-6 bg-gradient-to-r from-white via-indigo-50/20 to-white flex flex-wrap items-center justify-between gap-4">
           <div class="space-y-1 max-w-xl">
             <div class="flex items-center space-x-2 text-indigo-700 text-xs font-bold uppercase tracking-wider">
-              <i data-lucide="flag" class="w-4 h-4"></i>
-              <span>Standup Coach & Focus Execution</span>
+              <i data-lucide="trophy" class="w-4 h-4"></i>
+              <span>My Progress & Focus Timer</span>
             </div>
-            <h2 class="text-xl font-bold text-slate-900 tracking-tight">Daily Evening Standup & Pomodoro Sprint</h2>
+            <h2 class="text-xl font-bold text-[#172033] tracking-tight">Tonight's Focus Session & Study Progress</h2>
             <p class="text-xs text-slate-600">
-              Work through tonight's priority micro-tasks, run 25-minute Pomodoro sprints with 5-minute restorative breaks, and mask distractions with algorithmic pink noise.
+              Track your XP, daily streak, and completed tasks. Use the 25-minute Pomodoro timer with optional pink noise to stay focused and finish well before bedtime.
             </p>
           </div>
 
@@ -863,6 +1010,42 @@
               <span class="text-[10px] uppercase font-semibold text-slate-400 block">Est. Wrap-Up</span>
               <span class="text-base font-bold text-emerald-700" id="standup-wraptime">8:15 PM</span>
               <span class="text-[9px] text-emerald-600 block">✓ Sleep protected</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Progress Summary Cards (XP, Streak, Tasks Completed) -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="saas-card p-4 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-600">Student Level & XP</span>
+              <span class="font-mono font-bold text-indigo-600" id="progress-xp-label">240 / 400 XP</span>
+            </div>
+            <div class="text-lg font-bold text-[#172033]" id="progress-level-label">Level 3 Scholar</div>
+            <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+              <div id="progress-xp-bar" class="bg-indigo-600 h-2 rounded-full transition-all duration-300" style="width: 60%"></div>
+            </div>
+          </div>
+
+          <div class="saas-card p-4 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-600">Daily Study Streak</span>
+              <i data-lucide="flame" class="w-4 h-4 text-amber-500"></i>
+            </div>
+            <div class="text-lg font-bold text-[#172033]" id="progress-streak-label">5-Day Streak</div>
+            <div class="w-full bg-amber-100 rounded-full h-2 overflow-hidden">
+              <div class="bg-amber-500 h-2 rounded-full" style="width: 75%"></div>
+            </div>
+          </div>
+
+          <div class="saas-card p-4 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-600">Completed Micro-Tasks</span>
+              <span class="font-mono font-bold text-emerald-600" id="progress-tasks-pct">0%</span>
+            </div>
+            <div class="text-lg font-bold text-[#172033]" id="progress-tasks-label">1 of 16 Tasks Done</div>
+            <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+              <div id="progress-tasks-bar" class="bg-emerald-500 h-2 rounded-full transition-all duration-300" style="width: 10%"></div>
             </div>
           </div>
         </div>

@@ -191,7 +191,8 @@ body {
 }
 
 /* Subject Badges (Clean Soft Pills) */
-.badge-apush {
+.badge-apush,
+.badge-history {
   background-color: #fef3c7;
   color: #92400e;
   border: 1px solid #fde68a;

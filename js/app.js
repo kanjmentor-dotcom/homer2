@@ -17,6 +17,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================================
   let currentView = 'dashboard';
   let currentFlashcardIndex = 0;
+  let currentFlashcardSetId = null;
+  let flashcardSessionDone = false;
   let currentQuizIndex = 0;
   let currentSelectedAssignmentId = 'asg-apush-101'; // Default first AP preset
 
@@ -33,6 +35,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const sidebarXpBar = document.getElementById('sidebar-xp-bar');
   const sidebarBedtime = document.getElementById('sidebar-bedtime');
   const sidebarAsgCount = document.getElementById('sidebar-asg-count');
+  const sidebarFcCount = document.getElementById('sidebar-fc-count');
   const mobileStreakDisplay = document.getElementById('mobile-streak-display');
   const topBedtimeStatus = document.getElementById('top-bedtime-status');
   const topEngineBadge = document.getElementById('top-engine-badge');
@@ -66,18 +69,21 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // =========================================================================
-  // VIEW SWITCHER & NAVIGATION (6 CLEAN SECTIONS)
+  // VIEW SWITCHER & NAVIGATION (SIMPLIFIED STUDENT NAVIGATION + SWARM MONITOR)
   // =========================================================================
   const viewTitles = {
-    dashboard: 'Dashboard',
-    assignments: 'Assignments & Deconstruction',
+    dashboard: 'Home',
+    flashcards: '3D Flashcard Generator & Study Studio',
+    assignments: 'Homework Breakdown',
     planner: 'Study Planner & Bedtime Defense',
-    studyhall: 'Study Hall & Active Recall',
-    standup: 'Daily Standup & Focus Studio',
+    quizzes: 'Practice Quizzes & Socratic Tutor',
+    progress: 'My Progress & Focus Timer',
     swarm: 'Swarm Monitor & Telemetry'
   };
 
-  function switchView(viewName) {
+  function switchView(rawViewName) {
+    // Support legacy aliases gracefully
+    const viewName = rawViewName === 'studyhall' ? 'quizzes' : rawViewName === 'standup' ? 'progress' : rawViewName;
     currentView = viewName;
 
     // Update Sidebar Navigation Buttons
@@ -105,20 +111,24 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     if (pageBreadcrumb) {
-      pageBreadcrumb.textContent = viewTitles[viewName] || 'Dashboard';
+      pageBreadcrumb.textContent = viewTitles[viewName] || 'Home';
     }
 
     // Render view-specific data
     if (viewName === 'dashboard') renderDashboard();
+    else if (viewName === 'flashcards') renderFlashcardsView();
     else if (viewName === 'assignments') renderAssignmentsView();
     else if (viewName === 'planner') renderPlannerView();
-    else if (viewName === 'studyhall') renderStudyHallView();
-    else if (viewName === 'standup') renderStandupView();
+    else if (viewName === 'quizzes') renderQuizzesView();
+    else if (viewName === 'progress') renderProgressView();
     else if (viewName === 'swarm') renderSwarmView();
 
     lucide.createIcons();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+
+  // Expose switchView globally for clickable dashboard cards
+  window.switchView = switchView;
 
   // Bind sidebar nav click events
   document.querySelectorAll('.sidebar-nav-btn').forEach(btn => {
@@ -168,6 +178,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const activeCount = assignments.filter(a => a.status !== 'completed').length;
     if (sidebarAsgCount) sidebarAsgCount.textContent = activeCount;
+    if (sidebarFcCount && window.scholarStorage.getFlashcardSets) {
+      sidebarFcCount.textContent = window.scholarStorage.getFlashcardSets().length;
+    }
 
     // Date display
     const now = new Date();
@@ -514,18 +527,23 @@ document.addEventListener('DOMContentLoaded', () => {
       let pitfallsHtml = '';
       if (asg.pitfalls && asg.pitfalls.length > 0) {
         pitfallsHtml = `
-          <div class="mt-3.5 p-3.5 rounded-lg bg-amber-50/80 border border-amber-200 text-xs space-y-1.5">
-            <div class="flex items-center space-x-1.5 text-amber-800 font-bold text-[11px]">
-              <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-600"></i>
-              <span>Pedagogical Pitfalls & Traps to Avoid (Task Architect)</span>
+          <details class="mt-3.5 rounded-lg bg-amber-50/80 border border-amber-200 text-xs">
+            <summary class="p-3 cursor-pointer flex items-center justify-between text-amber-900 font-bold text-[11px] select-none">
+              <span class="flex items-center space-x-1.5">
+                <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-600"></i>
+                <span>Optional: Common Mistakes & Tips to Watch Out For (${asg.pitfalls.length})</span>
+              </span>
+              <span class="text-[10px] text-amber-700 font-medium">Click to expand</span>
+            </summary>
+            <div class="px-3.5 pb-3.5 pt-1 border-t border-amber-200/70 space-y-2">
+              ${asg.pitfalls.map(p => `
+                <div class="text-[11px] text-slate-800">
+                  <span class="text-amber-800 font-semibold">• Watch out:</span> ${escapeHtml(p.trap)}
+                  <div class="text-slate-600 pl-3">↳ <em>Tip:</em> ${escapeHtml(p.mitigation)}</div>
+                </div>
+              `).join('')}
             </div>
-            ${asg.pitfalls.map(p => `
-              <div class="text-[11px] text-slate-800">
-                <span class="text-amber-800 font-semibold">• Trap:</span> ${escapeHtml(p.trap)}
-                <div class="text-slate-600 pl-3">↳ <em>Mitigation:</em> ${escapeHtml(p.mitigation)}</div>
-              </div>
-            `).join('')}
-          </div>
+          </details>
         `;
       }
 
@@ -583,8 +601,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         <div class="flex items-center justify-between pt-3 mt-3 border-t border-slate-100 text-xs">
           <button class="btn-select-for-study text-indigo-600 hover:text-indigo-700 font-semibold text-xs flex items-center space-x-1.5 transition" data-id="${asg.id}">
-            <i data-lucide="brain-circuit" class="w-4 h-4"></i>
-            <span>Practice Active Recall in Study Hall &rarr;</span>
+            <i data-lucide="check-square" class="w-4 h-4"></i>
+            <span>Take Practice Quiz on This Assignment &rarr;</span>
           </button>
           <button class="btn-delete-asg text-slate-400 hover:text-rose-600 transition text-xs" data-id="${asg.id}">
             Delete Assignment
@@ -594,9 +612,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
       card.querySelector('.btn-select-for-study').addEventListener('click', () => {
         currentSelectedAssignmentId = asg.id;
-        currentFlashcardIndex = 0;
         currentQuizIndex = 0;
-        switchView('studyhall');
+        switchView('quizzes');
       });
 
       card.querySelector('.btn-delete-asg').addEventListener('click', () => {
@@ -765,58 +782,46 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
+    // Update plain-language scheduling summary
+    const plainSummaryEl = document.getElementById('planner-plain-summary');
+    if (plainSummaryEl) {
+      let totalRemaining = 0;
+      assignments.forEach(a => {
+        (a.subtasks || []).forEach(t => { if (!t.completed) totalRemaining++; });
+      });
+      plainSummaryEl.textContent = `Plain-English Summary: Your ${totalRemaining} remaining study task${totalRemaining === 1 ? '' : 's'} ${totalRemaining === 1 ? 'is' : 'are'} spread around ${constraints.length} weekly activities, placing harder work earlier and stopping strictly before ${format12Hour(profile.targetBedtime)}.`;
+    }
+
     lucide.createIcons();
   }
 
   // =========================================================================
-  // VIEW 4: STUDY HALL (SOCRATIC CONCEPT COACH)
+  // VIEW 2: TOPIC + USER-NOTES 3D FLASHCARD GENERATOR & STUDY STUDIO
   // =========================================================================
-  const selectStudyHallAsg = document.getElementById('select-studyhall-asg');
-  const tabBtnFlashcards = document.getElementById('tab-btn-flashcards');
-  const tabBtnQuizzes = document.getElementById('tab-btn-quizzes');
-  const tabBtnUnstuck = document.getElementById('tab-btn-unstuck');
+  const formGenerateFlashcards = document.getElementById('form-generate-flashcards');
+  const fcGenSubject = document.getElementById('fc-gen-subject');
+  const fcGenTopic = document.getElementById('fc-gen-topic');
+  const fcGenDetails = document.getElementById('fc-gen-details');
+  const fcGenCount = document.getElementById('fc-gen-count');
+  const fcGenDifficulty = document.getElementById('fc-gen-difficulty');
+  const btnGenerateFlashcards = document.getElementById('btn-generate-flashcards');
+  const btnFcTryExample = document.getElementById('btn-fc-try-example');
+  const fcGenAlert = document.getElementById('fc-gen-alert');
+  const fcGenEngineHint = document.getElementById('fc-gen-engine-hint');
 
-  const tabContentFlashcards = document.getElementById('tab-content-flashcards');
-  const tabContentQuizzes = document.getElementById('tab-content-quizzes');
-  const tabContentUnstuck = document.getElementById('tab-content-unstuck');
+  const fcSavedSetsList = document.getElementById('fc-saved-sets-list');
+  const fcSetsCount = document.getElementById('fc-sets-count');
+  const fcActiveSubjectBadge = document.getElementById('fc-active-subject-badge');
+  const fcActiveSetTitle = document.getElementById('fc-active-set-title');
+  const fcActiveDifficultyBadge = document.getElementById('fc-active-difficulty-badge');
+  const fcActiveEngineBadge = document.getElementById('fc-active-engine-badge');
+  const fcProgressBar = document.getElementById('fc-progress-bar');
+  const fcCardStage = document.getElementById('fc-card-stage');
+  const fcCompletionCard = document.getElementById('fc-completion-card');
+  const fcCompletionSummary = document.getElementById('fc-completion-summary');
+  const btnFcRestart = document.getElementById('btn-fc-restart');
+  const btnFcNewSet = document.getElementById('btn-fc-new-set');
 
-  function switchStudyHallTab(tab) {
-    [tabBtnFlashcards, tabBtnQuizzes, tabBtnUnstuck].forEach(b => {
-      if (b) {
-        b.className = 'study-tab-btn px-4 py-2 rounded-lg font-semibold text-slate-600 hover:text-slate-900 transition flex items-center space-x-1.5';
-      }
-    });
-    if (tabContentFlashcards) tabContentFlashcards.classList.add('hidden');
-    if (tabContentQuizzes) tabContentQuizzes.classList.add('hidden');
-    if (tabContentUnstuck) tabContentUnstuck.classList.add('hidden');
-
-    if (tab === 'flashcards') {
-      if (tabBtnFlashcards) tabBtnFlashcards.className = 'study-tab-btn active px-4 py-2 rounded-lg font-semibold bg-white text-indigo-700 shadow-sm transition flex items-center space-x-1.5';
-      if (tabContentFlashcards) tabContentFlashcards.classList.remove('hidden');
-    } else if (tab === 'quizzes') {
-      if (tabBtnQuizzes) tabBtnQuizzes.className = 'study-tab-btn active px-4 py-2 rounded-lg font-semibold bg-white text-indigo-700 shadow-sm transition flex items-center space-x-1.5';
-      if (tabContentQuizzes) tabContentQuizzes.classList.remove('hidden');
-    } else if (tab === 'unstuck') {
-      if (tabBtnUnstuck) tabBtnUnstuck.className = 'study-tab-btn active px-4 py-2 rounded-lg font-semibold bg-white text-indigo-700 shadow-sm transition flex items-center space-x-1.5';
-      if (tabContentUnstuck) tabContentUnstuck.classList.remove('hidden');
-    }
-  }
-
-  if (tabBtnFlashcards) tabBtnFlashcards.addEventListener('click', () => switchStudyHallTab('flashcards'));
-  if (tabBtnQuizzes) tabBtnQuizzes.addEventListener('click', () => switchStudyHallTab('quizzes'));
-  if (tabBtnUnstuck) tabBtnUnstuck.addEventListener('click', () => switchStudyHallTab('unstuck'));
-
-  if (selectStudyHallAsg) {
-    selectStudyHallAsg.addEventListener('change', (e) => {
-      currentSelectedAssignmentId = e.target.value;
-      currentFlashcardIndex = 0;
-      currentQuizIndex = 0;
-      renderFlashcard();
-      renderQuiz();
-    });
-  }
-
-  // 3D Flashcard Controls
   const activeFlashcardEl = document.getElementById('active-flashcard');
   const cardFrontText = document.getElementById('card-front-text');
   const cardBackText = document.getElementById('card-back-text');
@@ -827,46 +832,255 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnCardMastered = document.getElementById('btn-card-mastered');
   const btnCardStruggled = document.getElementById('btn-card-struggled');
 
-  if (activeFlashcardEl) {
-    activeFlashcardEl.addEventListener('click', (e) => {
-      if (e.target.closest('#btn-card-mastered') || e.target.closest('#btn-card-struggled')) return;
-      activeFlashcardEl.classList.toggle('is-flipped');
+  const subjectDisplayNames = {
+    bio: 'Biology',
+    history: 'History',
+    apush: 'History',
+    math: 'Mathematics',
+    lit: 'Literature',
+    chem: 'Chemistry',
+    general: 'Other'
+  };
+
+  if (btnFcTryExample) {
+    btnFcTryExample.addEventListener('click', () => {
+      if (fcGenSubject) fcGenSubject.value = 'bio';
+      if (fcGenTopic) fcGenTopic.value = 'Photosynthesis';
+      if (fcGenDetails) {
+        fcGenDetails.value =
+          'Light-dependent reactions: Occur in the thylakoid membrane of chloroplasts; absorb sunlight and split water (photolysis) to release O2 and produce ATP and NADPH.\n' +
+          'Photosystem II: Uses light energy to excite electrons and replaces them by splitting H2O molecules.\n' +
+          'Chemiosmosis: Protons build up in the thylakoid lumen and flow through ATP synthase to generate ATP.\n' +
+          'Calvin Cycle: Takes place in the stroma; uses ATP and NADPH from the light reactions to fix CO2 into G3P sugar.\n' +
+          'Rubisco: The enzyme that catalyzes carbon fixation by attaching CO2 to 5-carbon RuBP.';
+      }
+      if (fcGenCount) fcGenCount.value = '5';
+      if (fcGenDifficulty) fcGenDifficulty.value = 'Intermediate';
+      if (fcGenTopic) fcGenTopic.focus();
     });
   }
 
-  function getActiveFlashcards() {
-    const assignments = window.scholarStorage.getAssignments();
-    if (assignments.length === 0) return [];
-    const asg = assignments.find(a => a.id === currentSelectedAssignmentId) || assignments[0];
-    return asg.flashcards || [];
+  if (formGenerateFlashcards) {
+    formGenerateFlashcards.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const subject = fcGenSubject ? fcGenSubject.value : 'general';
+      const topic = fcGenTopic ? fcGenTopic.value.trim() : '';
+      const details = fcGenDetails ? fcGenDetails.value.trim() : '';
+      const count = fcGenCount ? parseInt(fcGenCount.value, 10) : 10;
+      const difficulty = fcGenDifficulty ? fcGenDifficulty.value : 'Intermediate';
+
+      if (!topic) {
+        if (fcGenAlert) {
+          fcGenAlert.className = 'p-3 rounded-lg border text-xs bg-rose-50 border-rose-200 text-rose-800';
+          fcGenAlert.textContent = 'Please enter a topic name (for example: Photosynthesis, Civil War, or Mitosis).';
+          fcGenAlert.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (btnGenerateFlashcards) {
+        btnGenerateFlashcards.disabled = true;
+        btnGenerateFlashcards.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Building ${count} 3D Flashcards...</span>`;
+        lucide.createIcons();
+      }
+      if (fcGenAlert) fcGenAlert.classList.add('hidden');
+
+      try {
+        const newSet = await window.scholarSwarm.generateTopicFlashcards({
+          subject,
+          topic,
+          details,
+          count,
+          difficulty
+        });
+
+        currentFlashcardSetId = newSet.id;
+        currentFlashcardIndex = 0;
+        flashcardSessionDone = false;
+
+        syncGamification();
+        renderFlashcardsView();
+
+        if (fcGenAlert) {
+          const isGemini = (newSet.engineType || '').includes('Gemini');
+          fcGenAlert.className = 'p-3 rounded-lg border text-xs bg-emerald-50 border-emerald-200 text-emerald-800';
+          fcGenAlert.textContent = `✓ Created "${newSet.title}" with ${newSet.cards.length} 3D flashcards (${isGemini ? 'Live Gemini AI' : 'Offline Study Engine'}${details ? ' from your notes' : ''}). Scroll down to study!`;
+          fcGenAlert.classList.remove('hidden');
+        }
+
+        const studyStudio = document.getElementById('fc-study-studio');
+        if (studyStudio) studyStudio.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (err) {
+        if (fcGenAlert) {
+          fcGenAlert.className = 'p-3 rounded-lg border text-xs bg-rose-50 border-rose-200 text-rose-800';
+          fcGenAlert.textContent = 'Could not generate flashcards right now. Please check your topic and try again.';
+          fcGenAlert.classList.remove('hidden');
+        }
+      } finally {
+        if (btnGenerateFlashcards) {
+          btnGenerateFlashcards.disabled = false;
+          btnGenerateFlashcards.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4"></i><span>Generate Flashcards</span>`;
+          lucide.createIcons();
+        }
+      }
+    });
+  }
+
+  function getActiveFlashcardSet() {
+    const sets = window.scholarStorage.getFlashcardSets();
+    if (sets.length === 0) return null;
+    if (currentFlashcardSetId) {
+      const found = sets.find(s => s.id === currentFlashcardSetId);
+      if (found) return found;
+    }
+    currentFlashcardSetId = sets[0].id;
+    return sets[0];
+  }
+
+  function renderSavedFlashcardSets() {
+    if (!fcSavedSetsList) return;
+    const sets = window.scholarStorage.getFlashcardSets();
+    if (fcSetsCount) fcSetsCount.textContent = `${sets.length} Set${sets.length === 1 ? '' : 's'}`;
+    fcSavedSetsList.innerHTML = '';
+
+    sets.forEach(set => {
+      const isSelected = set.id === currentFlashcardSetId;
+      const masteredCount = (set.cards || []).filter(c => (c.masteryLevel || 0) > 0).length;
+      const total = (set.cards || []).length;
+      const subLabel = subjectDisplayNames[set.subject] || 'Study Set';
+
+      const item = document.createElement('div');
+      item.className = `p-3 rounded-xl border transition cursor-pointer flex items-center justify-between gap-2 ${
+        isSelected
+          ? 'bg-indigo-50/70 border-indigo-400 ring-1 ring-indigo-300'
+          : 'bg-white border-slate-200 hover:border-indigo-300 hover:bg-slate-50/60'
+      }`;
+
+      item.innerHTML = `
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center space-x-1.5 mb-1">
+            <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded badge-${set.subject || 'general'}">${escapeHtml(subLabel)}</span>
+            <span class="text-[10px] text-slate-400 font-mono">${total} cards • ${escapeHtml(set.difficulty || 'Intermediate')}</span>
+          </div>
+          <div class="text-xs font-bold text-[#172033] truncate">${escapeHtml(set.title)}</div>
+          <div class="text-[10px] text-emerald-700 font-medium mt-0.5">${masteredCount}/${total} mastered</div>
+        </div>
+        <button class="btn-delete-fcset p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0" title="Delete Set" data-id="${set.id}">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+        </button>
+      `;
+
+      item.addEventListener('click', (e) => {
+        if (e.target.closest('.btn-delete-fcset')) return;
+        currentFlashcardSetId = set.id;
+        currentFlashcardIndex = 0;
+        flashcardSessionDone = false;
+        renderFlashcardsView();
+      });
+
+      item.querySelector('.btn-delete-fcset').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (confirm(`Delete flashcard set "${set.title}"?`)) {
+          window.scholarStorage.deleteFlashcardSet(set.id);
+          if (currentFlashcardSetId === set.id) currentFlashcardSetId = null;
+          currentFlashcardIndex = 0;
+          flashcardSessionDone = false;
+          syncGamification();
+          renderFlashcardsView();
+        }
+      });
+
+      fcSavedSetsList.appendChild(item);
+    });
   }
 
   function renderFlashcard() {
-    const cards = getActiveFlashcards();
+    const activeSet = getActiveFlashcardSet();
     if (activeFlashcardEl) activeFlashcardEl.classList.remove('is-flipped');
 
-    if (cards.length === 0) {
-      if (cardFrontText) cardFrontText.textContent = 'No flashcards generated for this assignment yet. Deconstruct coursework to synthesize active recall decks!';
-      if (cardBackText) cardBackText.textContent = 'Mechanistic explanations will appear here.';
+    if (!activeSet || !activeSet.cards || activeSet.cards.length === 0) {
+      if (cardFrontText) cardFrontText.textContent = 'Create a flashcard set above to begin studying!';
+      if (cardBackText) cardBackText.textContent = 'Your explanations will appear here.';
       if (cardCounter) cardCounter.textContent = 'Card 0 of 0';
-      if (cardMasteryBadge) cardMasteryBadge.textContent = 'Mastery: None';
+      if (cardMasteryBadge) cardMasteryBadge.textContent = 'Mastered: 0 / 0';
+      if (fcProgressBar) fcProgressBar.style.width = '0%';
       return;
     }
 
-    if (currentFlashcardIndex >= cards.length) currentFlashcardIndex = 0;
-    if (currentFlashcardIndex < 0) currentFlashcardIndex = cards.length - 1;
+    const cards = activeSet.cards;
+    const total = cards.length;
+    const masteredCount = cards.filter(c => (c.masteryLevel || 0) > 0).length;
+
+    // Header metadata
+    const subLabel = subjectDisplayNames[activeSet.subject] || 'Other';
+    if (fcActiveSubjectBadge) {
+      fcActiveSubjectBadge.textContent = subLabel;
+      fcActiveSubjectBadge.className = `text-[10px] uppercase font-bold px-2 py-0.5 rounded badge-${activeSet.subject || 'general'}`;
+    }
+    if (fcActiveSetTitle) fcActiveSetTitle.textContent = activeSet.title;
+    if (fcActiveDifficultyBadge) fcActiveDifficultyBadge.textContent = activeSet.difficulty || 'Intermediate';
+    if (fcActiveEngineBadge) {
+      const isLive = (activeSet.engineType || '').includes('Gemini');
+      fcActiveEngineBadge.textContent = isLive ? 'Live Gemini AI' : 'Offline Study Engine';
+      fcActiveEngineBadge.className = isLive
+        ? 'inline-flex items-center px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 font-semibold text-[10px]'
+        : 'inline-flex items-center px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100 font-medium text-[10px]';
+    }
+
+    if (cardMasteryBadge) cardMasteryBadge.textContent = `Mastered: ${masteredCount} / ${total}`;
+
+    // Show completion summary when user finishes the last card
+    if (flashcardSessionDone) {
+      if (fcCardStage) fcCardStage.classList.add('hidden');
+      if (fcCompletionCard) fcCompletionCard.classList.remove('hidden');
+      if (fcCompletionSummary) {
+        fcCompletionSummary.textContent = `You mastered ${masteredCount} out of ${total} flashcards in "${activeSet.title}".`;
+      }
+      if (cardCounter) cardCounter.textContent = `Completed (${total}/${total})`;
+      if (fcProgressBar) fcProgressBar.style.width = '100%';
+      lucide.createIcons();
+      return;
+    }
+
+    if (fcCardStage) fcCardStage.classList.remove('hidden');
+    if (fcCompletionCard) fcCompletionCard.classList.add('hidden');
+
+    if (currentFlashcardIndex >= total) currentFlashcardIndex = total - 1;
+    if (currentFlashcardIndex < 0) currentFlashcardIndex = 0;
 
     const currentCard = cards[currentFlashcardIndex];
     if (cardFrontText) cardFrontText.textContent = currentCard.retrievalPrompt;
     if (cardBackText) cardBackText.textContent = currentCard.mechanisticExplanation;
-    if (cardCounter) cardCounter.textContent = `Card ${currentFlashcardIndex + 1} of ${cards.length}`;
-    if (cardMasteryBadge) cardMasteryBadge.textContent = `Mastery: Level ${currentCard.masteryLevel || 0}`;
+    if (cardCounter) cardCounter.textContent = `Card ${currentFlashcardIndex + 1} of ${total}`;
+
+    const pct = Math.round(((currentFlashcardIndex + 1) / total) * 100);
+    if (fcProgressBar) fcProgressBar.style.width = `${pct}%`;
+
+    if (btnPrevCard) btnPrevCard.disabled = currentFlashcardIndex === 0;
+  }
+
+  function renderFlashcardsView() {
+    const profile = window.scholarStorage.getProfile();
+    if (fcGenEngineHint) {
+      fcGenEngineHint.textContent = profile.geminiApiKey ? 'Mode: Live Gemini AI' : 'Mode: Offline Study Engine';
+    }
+    getActiveFlashcardSet();
+    renderSavedFlashcardSets();
+    renderFlashcard();
+    lucide.createIcons();
+  }
+
+  if (activeFlashcardEl) {
+    activeFlashcardEl.addEventListener('click', () => {
+      activeFlashcardEl.classList.toggle('is-flipped');
+    });
   }
 
   if (btnPrevCard) {
     btnPrevCard.addEventListener('click', (e) => {
       e.stopPropagation();
-      currentFlashcardIndex--;
+      flashcardSessionDone = false;
+      if (currentFlashcardIndex > 0) currentFlashcardIndex--;
       renderFlashcard();
     });
   }
@@ -874,7 +1088,13 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnNextCard) {
     btnNextCard.addEventListener('click', (e) => {
       e.stopPropagation();
-      currentFlashcardIndex++;
+      const activeSet = getActiveFlashcardSet();
+      if (!activeSet) return;
+      if (currentFlashcardIndex + 1 >= activeSet.cards.length) {
+        flashcardSessionDone = true;
+      } else {
+        currentFlashcardIndex++;
+      }
       renderFlashcard();
     });
   }
@@ -882,13 +1102,18 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnCardMastered) {
     btnCardMastered.addEventListener('click', (e) => {
       e.stopPropagation();
-      const cards = getActiveFlashcards();
-      if (cards.length > 0) {
-        const card = cards[currentFlashcardIndex];
-        window.scholarStorage.updateFlashcardMastery(currentSelectedAssignmentId, card.id, 1);
-        window.scholarAudio.playTaskComplete();
+      const activeSet = getActiveFlashcardSet();
+      if (!activeSet || !activeSet.cards.length) return;
+      const card = activeSet.cards[currentFlashcardIndex];
+      window.scholarStorage.updateSetCardMastery(activeSet.id, card.id, true);
+      window.scholarAudio.playTaskComplete();
+
+      if (currentFlashcardIndex + 1 >= activeSet.cards.length) {
+        flashcardSessionDone = true;
+      } else {
+        currentFlashcardIndex++;
       }
-      currentFlashcardIndex++;
+      renderSavedFlashcardSets();
       renderFlashcard();
     });
   }
@@ -896,7 +1121,71 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnCardStruggled) {
     btnCardStruggled.addEventListener('click', (e) => {
       e.stopPropagation();
+      const activeSet = getActiveFlashcardSet();
+      if (!activeSet || !activeSet.cards.length) return;
+      const card = activeSet.cards[currentFlashcardIndex];
+      window.scholarStorage.updateSetCardMastery(activeSet.id, card.id, false);
       if (activeFlashcardEl) activeFlashcardEl.classList.remove('is-flipped');
+      renderSavedFlashcardSets();
+      renderFlashcard();
+    });
+  }
+
+  if (btnFcRestart) {
+    btnFcRestart.addEventListener('click', () => {
+      currentFlashcardIndex = 0;
+      flashcardSessionDone = false;
+      renderFlashcard();
+    });
+  }
+
+  if (btnFcNewSet) {
+    btnFcNewSet.addEventListener('click', () => {
+      if (fcGenTopic) {
+        fcGenTopic.value = '';
+        fcGenTopic.focus();
+      }
+      if (fcGenDetails) fcGenDetails.value = '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  // =========================================================================
+  // VIEW 5: QUIZZES & SOCRATIC TUTOR (CONCEPT COACH)
+  // =========================================================================
+  const selectStudyHallAsg = document.getElementById('select-studyhall-asg');
+  const tabBtnQuizzes = document.getElementById('tab-btn-quizzes');
+  const tabBtnUnstuck = document.getElementById('tab-btn-unstuck');
+
+  const tabContentQuizzes = document.getElementById('tab-content-quizzes');
+  const tabContentUnstuck = document.getElementById('tab-content-unstuck');
+
+  function switchStudyHallTab(tab) {
+    [tabBtnQuizzes, tabBtnUnstuck].forEach(b => {
+      if (b) {
+        b.className = 'study-tab-btn px-4 py-2 rounded-lg font-semibold text-slate-600 hover:text-slate-900 transition flex items-center space-x-1.5';
+      }
+    });
+    if (tabContentQuizzes) tabContentQuizzes.classList.add('hidden');
+    if (tabContentUnstuck) tabContentUnstuck.classList.add('hidden');
+
+    if (tab === 'unstuck') {
+      if (tabBtnUnstuck) tabBtnUnstuck.className = 'study-tab-btn active px-4 py-2 rounded-lg font-semibold bg-white text-indigo-700 shadow-sm transition flex items-center space-x-1.5';
+      if (tabContentUnstuck) tabContentUnstuck.classList.remove('hidden');
+    } else {
+      if (tabBtnQuizzes) tabBtnQuizzes.className = 'study-tab-btn active px-4 py-2 rounded-lg font-semibold bg-white text-indigo-700 shadow-sm transition flex items-center space-x-1.5';
+      if (tabContentQuizzes) tabContentQuizzes.classList.remove('hidden');
+    }
+  }
+
+  if (tabBtnQuizzes) tabBtnQuizzes.addEventListener('click', () => switchStudyHallTab('quizzes'));
+  if (tabBtnUnstuck) tabBtnUnstuck.addEventListener('click', () => switchStudyHallTab('unstuck'));
+
+  if (selectStudyHallAsg) {
+    selectStudyHallAsg.addEventListener('change', (e) => {
+      currentSelectedAssignmentId = e.target.value;
+      currentQuizIndex = 0;
+      renderQuiz();
     });
   }
 
@@ -1031,7 +1320,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  function renderStudyHallView() {
+  function renderQuizzesView() {
     const assignments = window.scholarStorage.getAssignments();
     if (selectStudyHallAsg) {
       selectStudyHallAsg.innerHTML = '';
@@ -1044,7 +1333,6 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
-    renderFlashcard();
     renderQuiz();
   }
 
@@ -1177,8 +1465,39 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  function renderStandupView() {
+  function renderProgressView() {
+    const profile = window.scholarStorage.getProfile();
+    const assignments = window.scholarStorage.getAssignments();
     const standup = window.scholarSwarm.runStandupCoach();
+
+    // Update My Progress Summary Cards
+    const progressLevelLabel = document.getElementById('progress-level-label');
+    const progressXpLabel = document.getElementById('progress-xp-label');
+    const progressXpBar = document.getElementById('progress-xp-bar');
+    const progressStreakLabel = document.getElementById('progress-streak-label');
+    const progressTasksLabel = document.getElementById('progress-tasks-label');
+    const progressTasksPct = document.getElementById('progress-tasks-pct');
+    const progressTasksBar = document.getElementById('progress-tasks-bar');
+
+    if (progressLevelLabel) progressLevelLabel.textContent = `Level ${profile.level} Scholar`;
+    if (progressXpLabel) progressXpLabel.textContent = `${profile.currentXP} / ${profile.targetXP} XP`;
+    const xpPct = Math.min(100, Math.round((profile.currentXP / profile.targetXP) * 100));
+    if (progressXpBar) progressXpBar.style.width = `${xpPct}%`;
+    if (progressStreakLabel) progressStreakLabel.textContent = `${profile.streakDays}-Day Streak`;
+
+    let completedCount = 0;
+    let totalCount = 0;
+    assignments.forEach(a => {
+      (a.subtasks || []).forEach(t => {
+        totalCount++;
+        if (t.completed) completedCount++;
+      });
+    });
+    const tasksPct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+    if (progressTasksLabel) progressTasksLabel.textContent = `${completedCount} of ${totalCount} Tasks Done`;
+    if (progressTasksPct) progressTasksPct.textContent = `${tasksPct}%`;
+    if (progressTasksBar) progressTasksBar.style.width = `${tasksPct}%`;
+
     const standupMinutes = document.getElementById('standup-minutes');
     const standupWrapTime = document.getElementById('standup-wraptime');
     if (standupMinutes) standupMinutes.textContent = `${standup.totalTonightMinutes} mins`;
@@ -1256,7 +1575,7 @@ document.addEventListener('DOMContentLoaded', () => {
         syncGamification();
         if (currentView === 'dashboard') renderDashboard();
         else if (currentView === 'assignments') renderAssignmentsView();
-        else if (currentView === 'standup') renderStandupView();
+        else if (currentView === 'progress') renderProgressView();
         else if (currentView === 'planner') renderPlannerView();
       });
     });
@@ -1265,7 +1584,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function bindStartFocusButtons(container) {
     container.querySelectorAll('.btn-start-focus-task').forEach(btn => {
       btn.addEventListener('click', () => {
-        switchView('standup');
+        switchView('progress');
         resetPomodoro();
         startPomodoro();
       });

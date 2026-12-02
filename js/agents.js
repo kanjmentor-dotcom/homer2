@@ -991,7 +991,7 @@ Return ONLY a JSON object matching this schema:
   }
 
   // =========================================================================
-  // STANDALONE TOPIC-BASED FLASHCARD GENERATOR (PRIORITY FEATURE)
+  // STANDALONE TOPIC + USER-NOTES FLASHCARD GENERATOR (PRIORITY FEATURE)
   // =========================================================================
   async generateTopicFlashcards({ subject, topic, details = '', count = 10, difficulty = 'Intermediate' }) {
     const startTime = Date.now();
@@ -1000,10 +1000,11 @@ Return ONLY a JSON object matching this schema:
     const targetCount = parseInt(count, 10) || 10;
     const initialEngineLabel = apiKey ? 'Google Gemini 2.5 Flash API' : 'Local Heuristic Knowledge Engine';
 
+    const noteWordCount = (details || '').trim() ? details.trim().split(/\s+/).length : 0;
     this.telemetry.emit(
       'concept_coach',
       'thinking',
-      `Synthesizing ${targetCount} ${difficulty} active-recall flashcards for topic "${topic}" [${subject}]. Incorporating focus mechanisms: "${details || 'Core foundational principles'}".`,
+      `Synthesizing ${targetCount} ${difficulty} 3D flashcards for "${topic}" [${subject}] using ${noteWordCount > 0 ? `${noteWordCount} words of user-provided study notes` : 'topic knowledge rules'}.`,
       `Target: ${topic} (${targetCount} cards)`,
       0,
       initialEngineLabel
@@ -1014,17 +1015,22 @@ Return ONLY a JSON object matching this schema:
 
     if (apiKey) {
       try {
-        const sysPrompt = `You are Concept Coach, an elite pedagogical active-recall AI agent in ScholarFlow AI.
-Generate exactly ${targetCount} rigorous, high-school/AP-level active recall flashcards on the requested topic.
+        const sysPrompt = `You are Concept Coach, a high school study assistant in ScholarFlow AI.
+Generate up to ${targetCount} high-quality active-recall flashcards for a student studying the topic below.
+
 Subject: ${subject}
 Topic: ${topic}
-Additional Focus / Details: ${details || 'Comprehensive mechanistic coverage of fundamental concepts'}
-Target Difficulty: ${difficulty}
+Difficulty: ${difficulty}
+Student's Provided Information / Notes:
+"""
+${details || 'No extra notes provided — cover core concepts of the topic.'}
+"""
 
-Rules for high quality:
-- Front (retrievalPrompt): A thoughtful retrieval question asking "how", "why", or requiring mechanistic explanation. Never trivial single-word or superficial trivia.
-- Back (mechanisticExplanation): A comprehensive, scientifically/historically accurate answer explaining the exact causal mechanisms, relationships, or examples.
-- Do NOT generate repetitive questions.
+STRICT GROUNDING RULES:
+1. If the student provided study information/notes above, base the flashcards DIRECTLY on the facts, definitions, processes, formulas, dates, and relationships in their information!
+2. Front (retrievalPrompt): A clear, specific active-recall question asking "what", "how", or "why" based on the provided information.
+3. Back (mechanisticExplanation): An accurate, clear answer drawn from and explaining their information (with mechanisms, relationships, or examples).
+4. Avoid repetitive or superficial questions.
 
 Output ONLY a valid JSON object matching this exact schema, with NO markdown code fences or backticks:
 {"cards": [{"retrievalPrompt": "Question...", "mechanisticExplanation": "Explanatory answer..."}]}`;
@@ -1082,7 +1088,7 @@ Output ONLY a valid JSON object matching this exact schema, with NO markdown cod
     this.telemetry.emit(
       'concept_coach',
       'completed',
-      `Synthesized ${cards.length} mechanistic retrieval flashcards for "${topic}" at ${difficulty} level. Ready for active recall practice.`,
+      `Synthesized ${cards.length} 3D flashcards for "${topic}" (${difficulty} level)${noteWordCount > 0 ? ' extracted from user notes' : ''}. Ready to study.`,
       `Set Created: ${topic} (${cards.length} cards)`,
       latencyMs,
       usedEngine
@@ -1091,14 +1097,147 @@ Output ONLY a valid JSON object matching this exact schema, with NO markdown cod
     return newSet;
   }
 
+  /**
+   * Parses raw user-provided notes/information into clean question/answer flashcards.
+   * Supports:
+   *  - Key: Value / Term - Definition / Term = Explanation lines
+   *  - "X is/are/means/causes/produces/occurs in Y" factual sentences
+   *  - Cause & effect sentences ("because", "leads to", "results in", "so that")
+   *  - Numbered/bulleted steps and general study paragraphs
+   */
+  extractCardsFromUserNotes(topic, rawNotes, maxCount, difficulty) {
+    if (!rawNotes || !rawNotes.trim()) return [];
+
+    // Split by newlines first, then by sentence boundaries for long paragraphs
+    const rawLines = rawNotes
+      .split(/\r?\n+/)
+      .map(l => l.replace(/^[\s•\-\*]+/, '').replace(/^\d+[\.\)]\s*/, '').trim())
+      .filter(l => l.length > 0);
+
+    const units = [];
+    rawLines.forEach(line => {
+      // Keep Term: Definition lines intact if they aren't huge paragraphs
+      if (/^[^:]{2,70}:\s+.+/.test(line) && line.length < 320) {
+        units.push(line);
+      } else if (line.length > 180) {
+        const sentences = line.split(/(?<=[.!?])\s+(?=[A-Z0-9])/).map(s => s.trim()).filter(s => s.length >= 12);
+        units.push(...sentences);
+      } else {
+        units.push(line);
+      }
+    });
+
+    const extracted = [];
+    const seenPrompts = new Set();
+
+    const addCard = (q, a) => {
+      const cleanQ = q.trim();
+      const cleanA = a.trim();
+      const key = cleanQ.toLowerCase();
+      if (!cleanQ || !cleanA || seenPrompts.has(key) || extracted.length >= maxCount) return;
+      seenPrompts.add(key);
+      extracted.push({
+        id: 'fc-user-' + Date.now() + '-' + (extracted.length + 1),
+        retrievalPrompt: cleanQ,
+        mechanisticExplanation: cleanA,
+        masteryLevel: 0
+      });
+    };
+
+    const qPrefixByDifficulty = {
+      Beginner: 'What is',
+      Intermediate: 'Explain the role and mechanism of',
+      Advanced: 'Analyze how and why'
+    };
+
+    units.forEach((unit, idx) => {
+      if (extracted.length >= maxCount) return;
+
+      // Pattern 1: "Term: Explanation" or "Term - Explanation" or "Term = Explanation"
+      const kvMatch = unit.match(/^([^:=\-–—]{2,70}?)\s*(?::|=|\s[-–—]\s)\s*(.{8,})$/);
+      if (kvMatch) {
+        const term = kvMatch[1].trim();
+        const explanation = kvMatch[2].trim();
+        const q = difficulty === 'Beginner'
+          ? `In ${topic}, what is "${term}"?`
+          : difficulty === 'Advanced'
+          ? `In ${topic}, how does "${term}" operate and why is it significant?`
+          : `Explain "${term}" in the context of ${topic}.`;
+        addCard(q, explanation);
+        return;
+      }
+
+      // Pattern 2: Definitional / functional sentence ("X is/are/refers to/means/produces/converts/occurs/uses/enables Y")
+      const defMatch = unit.match(/^([A-Z0-9][^,.?!;]{2,65}?)\s+(is|are|was|were|means|refers to|represents|produces|creates|converts|occurs|takes place|uses|requires|causes|controls|regulates|enables|helps|breaks down|builds|carries|stores|transfers)\s+(.{8,})$/i);
+      if (defMatch) {
+        const subjectPhrase = defMatch[1].trim();
+        const verb = defMatch[2].toLowerCase();
+        const predicate = defMatch[3].trim();
+
+        let q = '';
+        if (verb === 'occurs' || verb === 'takes place') {
+          q = `In ${topic}, where or when does ${subjectPhrase} take place?`;
+        } else if (verb === 'causes' || verb === 'produces' || verb === 'creates' || verb === 'converts') {
+          q = `During ${topic}, what does ${subjectPhrase} produce or cause?`;
+        } else if (verb === 'requires' || verb === 'uses') {
+          q = `In ${topic}, what does ${subjectPhrase} require or use to function?`;
+        } else {
+          const starter = qPrefixByDifficulty[difficulty] || 'Explain';
+          q = difficulty === 'Advanced'
+            ? `${starter} ${subjectPhrase} functions in ${topic}?`
+            : `${starter} ${subjectPhrase} in ${topic}?`;
+        }
+        addCard(q, `${subjectPhrase} ${defMatch[2]} ${predicate}`);
+        return;
+      }
+
+      // Pattern 3: Cause & effect sentence ("... because ..." / "... leads to ..." / "... results in ...")
+      const causeMatch = unit.match(/^(.{10,120}?)\s+(because|since|leads to|results in|causes|therefore|so that)\s+(.{8,})$/i);
+      if (causeMatch) {
+        const left = causeMatch[1].trim().replace(/,$/, '');
+        const connector = causeMatch[2].toLowerCase();
+        const q = (connector === 'because' || connector === 'since')
+          ? `In ${topic}, why does the following happen: "${left}"?`
+          : `In ${topic}, what is the effect or outcome of: "${left}"?`;
+        addCard(q, unit);
+        return;
+      }
+
+      // Pattern 4: Longer informative sentence (>= 6 words) -> create cloze/concept recall prompt
+      const words = unit.split(/\s+/);
+      if (words.length >= 6) {
+        // Pick a meaningful key phrase from the first half of the sentence
+        const stopWords = new Set(['the', 'and', 'for', 'that', 'with', 'this', 'from', 'into', 'when', 'where', 'which', 'their', 'there', 'have', 'been', 'they', 'them', 'also', 'very', 'more', 'most', 'some', 'such', 'than', 'then', 'only', 'about', 'after', 'before', 'during']);
+        const candidates = words
+          .map(w => w.replace(/[^a-zA-Z0-9\-\+]/g, ''))
+          .filter(w => w.length >= 4 && !stopWords.has(w.toLowerCase()));
+        const keyTerm = candidates[0] || words.slice(0, 3).join(' ');
+        const q = `Based on your ${topic} notes, what is the key fact or process involving "${keyTerm}"?`;
+        addCard(q, unit);
+      }
+    });
+
+    return extracted;
+  }
+
   heuristicTopicFlashcards({ subject, topic, details = '', count = 10, difficulty = 'Intermediate' }) {
     const lowerTopic = (topic || '').toLowerCase();
     const lowerDetails = (details || '').toLowerCase();
     const lowerSub = (subject || '').toLowerCase();
     const cards = [];
 
+    // --- 0. PRIORITY: Extract flashcards directly from the user's own pasted information/notes ---
+    const userNoteCards = this.extractCardsFromUserNotes(topic, details, count, difficulty);
+    userNoteCards.forEach(c => {
+      if (cards.length < count) cards.push(c);
+    });
+
+    // If the user gave detailed notes that already produced >= 3 cards, check if we have enough
+    // (or if they only gave comma-separated keywords, fall through to enrich with domain knowledge)
+    const isShortKeywordList = details && !details.includes('.') && !details.includes(':') && details.split(',').length >= 2 && userNoteCards.length === 0;
+
     // --- 1. BIOLOGY: Photosynthesis ---
-    if (lowerTopic.includes('photo') || lowerDetails.includes('calvin') || lowerDetails.includes('chloroplast') || lowerDetails.includes('thylakoid')) {
+    if (cards.length < count && (lowerTopic.includes('photo') || lowerDetails.includes('calvin') || lowerDetails.includes('chloroplast') || lowerDetails.includes('thylakoid'))) {
       const pool = [
         {
           q: 'Where do the light-dependent reactions take place, and what are their primary chemical inputs and outputs?',
@@ -1157,7 +1296,7 @@ Output ONLY a valid JSON object matching this exact schema, with NO markdown cod
     }
 
     // --- 2. BIOLOGY: Cellular Respiration ---
-    else if (lowerTopic.includes('respir') || lowerTopic.includes('glycolysis') || lowerTopic.includes('krebs') || lowerDetails.includes('mitochondria')) {
+    else if (cards.length < count && (lowerTopic.includes('respir') || lowerTopic.includes('glycolysis') || lowerTopic.includes('krebs') || lowerDetails.includes('mitochondria'))) {
       const pool = [
         {
           q: 'Where does glycolysis occur, and what are its net energetic yields per molecule of glucose?',
@@ -1191,28 +1330,28 @@ Output ONLY a valid JSON object matching this exact schema, with NO markdown cod
       });
     }
 
-    // --- 3. HISTORY: Civil War & Reconstruction / American History ---
-    else if (lowerSub === 'history' || lowerTopic.includes('war') || lowerTopic.includes('reconstruct') || lowerTopic.includes('revolution') || lowerTopic.includes('progress')) {
+    // --- 3. HISTORY ---
+    else if (cards.length < count && (lowerSub === 'history' || lowerTopic.includes('war') || lowerTopic.includes('reconstruct') || lowerTopic.includes('revolution') || lowerTopic.includes('progress'))) {
       const pool = [
         {
           q: `What underlying socio-economic and constitutional tensions triggered the historical crisis of "${topic}"?`,
-          a: 'Conflicting economic systems (industrial wage labor vs agrarian slaveholding/cash-crop economies) clashed over the federal government\'s power to regulate commerce, state sovereignty versus federal supremacy, and the territorial expansion of political representation.'
+          a: 'Conflicting economic systems clashed over governmental power, regional sovereignty versus federal supremacy, and the expansion of political representation.'
         },
         {
-          q: `How did primary key legislation or executive action transform the legal framework surrounding "${topic}"?`,
-          a: 'Major federal acts and amendments fundamentally redefined citizenship and rights, expanding executive wartime powers and establishing federal statutory mechanisms to supersede resistant state legislation.'
+          q: `How did key legislation or executive action transform the legal framework surrounding "${topic}"?`,
+          a: 'Major acts and amendments redefined citizenship and rights, expanding executive powers and establishing statutory mechanisms to enforce constitutional reforms.'
         },
         {
-          q: `What structural compromises or political negotiations were required to pass pivotal measures during "${topic}"?`,
-          a: 'Moderate and radical factions negotiated over the timeline of enforcement, troop deployments, and representation thresholds, often resulting in concessions that preserved national coalition unity at the cost of long-term civil rights protections.'
+          q: `What structural compromises or political negotiations were required during "${topic}"?`,
+          a: 'Moderate and radical factions negotiated over enforcement timelines, resource allocation, and representation thresholds, shaping long-term civil and economic outcomes.'
         },
         {
-          q: `How did grassroots social movements and public opinion pressure political leaders to act in "${topic}"?`,
-          a: 'Investigative publications, public rallies, and active resistance raised public consciousness, making continued governmental inaction politically unsustainable and compelling Congress to introduce oversight commissions.'
+          q: `How did social movements and public opinion pressure leaders to act during "${topic}"?`,
+          a: 'Publications, grassroots organizing, and civic activism raised public awareness, making inaction politically unsustainable and driving legislative reforms.'
         },
         {
-          q: `What were the long-term political and constitutional consequences that emerged from "${topic}"?`,
-          a: 'It permanently established the supremacy of federal constitutional authority over nullification doctrines, codified foundational equal protection precedents, and shaped subsequent 20th-century reform movements.'
+          q: `What were the long-term political and social consequences of "${topic}"?`,
+          a: 'It permanently reshaped constitutional authority, institutional precedents, and subsequent reform movements across the following decades.'
         }
       ];
       pool.forEach((item, idx) => {
@@ -1222,28 +1361,28 @@ Output ONLY a valid JSON object matching this exact schema, with NO markdown cod
       });
     }
 
-    // --- 4. MATHEMATICS: Calculus, Algebra, Derivatives ---
-    else if (lowerSub === 'math' || lowerTopic.includes('calculus') || lowerTopic.includes('deriv') || lowerTopic.includes('integr') || lowerTopic.includes('rate')) {
+    // --- 4. MATHEMATICS ---
+    else if (cards.length < count && (lowerSub === 'math' || lowerTopic.includes('calculus') || lowerTopic.includes('deriv') || lowerTopic.includes('integr') || lowerTopic.includes('rate'))) {
       const pool = [
         {
-          q: `What is the geometric and physical interpretation of the derivative in the context of "${topic}"?`,
-          a: 'The derivative f\'(x) represents the instantaneous rate of change of a function and the exact slope of the tangent line to the curve at point x, defined formally as the limit of difference quotients: lim[h->0] (f(x+h) - f(x))/h.'
+          q: `What is the geometric and physical interpretation of the derivative in "${topic}"?`,
+          a: 'The derivative f\'(x) represents the instantaneous rate of change of a function and the exact slope of the tangent line at point x: lim[h->0] (f(x+h) - f(x))/h.'
         },
         {
-          q: `When applying the Chain Rule during differentiation, why must the derivative of the inner function be multiplied?`,
-          a: 'By Leibniz notation, dy/dx = (dy/du) * (du/dx). If u changes relative to x at rate du/dx, and y changes relative to u at rate dy/du, the composite rate of y relative to x is the product of both instantaneous rates of scaling.'
+          q: `When applying the Chain Rule, why must you multiply by the derivative of the inner function?`,
+          a: 'By Leibniz notation, dy/dx = (dy/du) * (du/dx). Because y scales with u and u scales with x, the overall instantaneous rate of change is the product of both rates.'
         },
         {
-          q: `How do you rigorously justify an absolute extremum on a closed interval [a, b] versus an open interval?`,
-          a: 'On closed [a, b], apply the Extreme Value Theorem by evaluating f(x) at all critical points (f\'(c) = 0 or undefined) and both endpoints. On an open interval, use the First Derivative Test to show f\' changes sign once and remains monotonic on either side.'
+          q: `How do you justify an absolute extremum on a closed interval [a, b] versus an open interval?`,
+          a: 'On closed [a, b], use the Extreme Value Theorem to test all critical points and endpoints. On an open interval, use the First Derivative Test to prove f\' changes sign once and stays monotonic on each side.'
         },
         {
-          q: `In related rates problems, what geometric relationship connects the dependent variables before differentiating with respect to time?`,
-          a: 'A static geometric formula (e.g. Pythagorean theorem x² + y² = L², similar triangles r/h = R/H, or trigonometric ratios) must relate the variables. Differentiating both sides implicitly with respect to time t yields an equation of interconnected instantaneous rates.'
+          q: `In related rates problems, how do you connect variables before differentiating with respect to time?`,
+          a: 'Write a static geometric equation (Pythagorean theorem, similar triangles, or volume formula), then differentiate implicitly with respect to time t to link the rates of change.'
         },
         {
-          q: `State the Fundamental Theorem of Calculus Part 1 and explain why differentiation and integration are inverse operations.`,
-          a: 'FTC-1 states that if g(x) = ∫[a to x] f(t) dt, then g\'(x) = f(x). Geometrically, accumulating area under f(t) at rate x grows at an instantaneous rate equal to the current height of the boundary curve f(x).'
+          q: `State the Fundamental Theorem of Calculus Part 1 and explain why differentiation and integration are inverses.`,
+          a: 'If g(x) = ∫[a to x] f(t) dt, then g\'(x) = f(x). Accumulating area under f(t) increases at an instantaneous rate equal to the height of the curve f(x).'
         }
       ];
       pool.forEach((item, idx) => {
@@ -1254,23 +1393,23 @@ Output ONLY a valid JSON object matching this exact schema, with NO markdown cod
     }
 
     // --- 5. LITERATURE / ENGLISH ---
-    else if (lowerSub === 'lit' || lowerTopic.includes('literature') || lowerTopic.includes('hamlet') || lowerTopic.includes('poem') || lowerTopic.includes('novel')) {
+    else if (cards.length < count && (lowerSub === 'lit' || lowerTopic.includes('literature') || lowerTopic.includes('hamlet') || lowerTopic.includes('poem') || lowerTopic.includes('novel'))) {
       const pool = [
         {
-          q: `How does authorial syntax and diction establish tone and thematic tension in "${topic}"?`,
-          a: 'The juxtaposition of elevated rhetoric with blunt monosyllabic vocabulary mirrors internal character conflict and subverts conventional stylistic expectations, exposing psychological fragmentation.'
+          q: `How do syntax and diction establish tone and thematic tension in "${topic}"?`,
+          a: 'Contrasting elevated rhetoric with stark vocabulary mirrors internal character conflict and reveals psychological tension beneath the surface dialogue.'
         },
         {
-          q: `What is the dramatic or narrative function of dramatic irony within "${topic}"?`,
-          a: 'Dramatic irony occurs when the audience possesses critical knowledge of motives, letters, or true identities that characters lack. This amplifies tension and transforms ordinary dialogue into tragic foreshadowing.'
+          q: `What is the narrative function of dramatic irony within "${topic}"?`,
+          a: 'Dramatic irony gives the audience crucial knowledge characters lack, heightening suspense and turning seemingly ordinary lines into tragic foreshadowing.'
         },
         {
-          q: `How does meter or figurative language reflect existential crisis or moral corruption in "${topic}"?`,
-          a: 'Departures from regular meter (such as hypermetrical feminine endings or spondaic substitutions) audibly embody hesitation, disease, and moral decay, mirroring the thematic unraveling of the narrative world.'
+          q: `How do meter and figurative language reflect the central conflict in "${topic}"?`,
+          a: 'Shifts in rhythm or extended metaphors audibly and visually embody hesitation, ambition, or moral unraveling, reinforcing the core themes.'
         },
         {
-          q: `Analyze how character foils illuminate the protagonist\'s central tragic flaw in "${topic}".`,
-          a: 'A foil shares similar circumstances but exhibits contrasting traits (e.g. impulsive martial action vs contemplative paralysis), highlighting the protagonist\'s fatal imbalance and structural inevitability.'
+          q: `How do character foils illuminate the protagonist\'s central flaw in "${topic}"?`,
+          a: 'A foil faces parallel circumstances with contrasting traits (e.g., impulsive action vs. hesitation), throwing the protagonist\'s fatal imbalance into sharp relief.'
         }
       ];
       pool.forEach((item, idx) => {
@@ -1280,56 +1419,60 @@ Output ONLY a valid JSON object matching this exact schema, with NO markdown cod
       });
     }
 
-    // --- 6. DYNAMIC GENERATOR: Incorporate specific student details / sub-elements ---
-    const detailTokens = (details || '')
-      .split(/[,;\n]+/)
-      .map(s => s.trim())
-      .filter(s => s.length > 2);
+    // --- 6. KEYWORD LIST EXPANSION (if user entered comma-separated terms rather than full sentences) ---
+    if (isShortKeywordList && cards.length < count) {
+      const detailTokens = details
+        .split(/[,;\n]+/)
+        .map(s => s.trim())
+        .filter(s => s.length > 2);
 
-    detailTokens.forEach(detailItem => {
-      if (cards.length < count) {
+      detailTokens.forEach(detailItem => {
+        if (cards.length < count) {
+          cards.push({
+            id: 'fc-detail-' + Date.now() + '-' + (cards.length + 1),
+            retrievalPrompt: `In ${topic}, what is "${detailItem}" and how does it connect to the bigger picture?`,
+            mechanisticExplanation: `"${detailItem}" is a key concept you highlighted for ${topic}. Review how it interacts with related components, what triggers or controls it, and an example of how it appears on exams (Difficulty: ${difficulty}).`,
+            masteryLevel: 0
+          });
+        }
+      });
+    }
+
+    // --- 7. Only pad with general study prompts if fewer than 3 cards were extracted ---
+    if (cards.length < Math.min(count, 3) || (userNoteCards.length === 0 && cards.length < count)) {
+      const genericTemplates = [
+        {
+          q: `What is the main process or central idea behind "${topic}", and what starts it?`,
+          a: `Focus on the core inputs, the key transformation or turning point, and the final result of ${topic}, explaining why each step depends on the previous one.`
+        },
+        {
+          q: `How would you explain "${topic}" to a classmate using a concrete example?`,
+          a: `Strong explanations connect the abstract concept to a real-world or textbook example, showing cause-and-effect relationships clearly rather than memorizing isolated terms.`
+        },
+        {
+          q: `What is a common mistake students make on tests covering "${topic}"?`,
+          a: `Students often confuse related terms, mix up cause and effect, or skip boundary conditions. Always double-check definitions and step-by-step relationships.`
+        },
+        {
+          q: `How do the key parts of "${topic}" depend on each other?`,
+          a: `Trace what happens to the entire system if one key factor in ${topic} is increased, decreased, or removed.`
+        },
+        {
+          q: `How does "${topic}" connect to the rest of your current unit?`,
+          a: `Link "${topic}" to the preceding and following chapters to understand how it fits into the bigger course framework.`
+        }
+      ];
+
+      let tIdx = 0;
+      while (cards.length < count && tIdx < genericTemplates.length) {
+        const t = genericTemplates[tIdx++];
         cards.push({
-          id: 'fc-detail-' + Date.now() + '-' + (cards.length + 1),
-          retrievalPrompt: `In the context of ${topic}, how does the mechanism or concept of "${detailItem}" operate and why is it essential?`,
-          mechanisticExplanation: `"${detailItem}" serves as a pivotal operational component in ${topic}. At the ${difficulty} level, students must understand not just its definition, but how it interacts dynamically with adjacent components, its rate-limiting constraints, and the consequences if it is absent or disrupted.`,
+          id: 'fc-gen-' + Date.now() + '-' + (cards.length + 1),
+          retrievalPrompt: t.q,
+          mechanisticExplanation: t.a,
           masteryLevel: 0
         });
       }
-    });
-
-    // Fill remaining requested count up to `count` with high-yield pedagogical concept cards
-    const genericTemplates = [
-      {
-        q: `What is the primary causal mechanism that governs "${topic}", and what condition triggers it?`,
-        a: `The central mechanism operates when input variables or environmental conditions cross a defined threshold, initiating a cascade of dependent transformations that continue until negative feedback or an equilibrium state is achieved.`
-      },
-      {
-        q: `How does an advanced understanding of "${topic}" differ from a superficial or introductory understanding?`,
-        a: `Introductory learners memorize terminology and end-state definitions. Advanced learners analyze the intermediate thermodynamic, chemical, mathematical, or socio-historical transitions and can predict system responses to novel edge-case disruptions.`
-      },
-      {
-        q: `What is the most common misconception or analytical pitfall students encounter when studying "${topic}"?`,
-        a: `Students frequently confuse correlation with causation, or overlook critical boundary conditions (such as open vs closed systems, conservation of mass/energy, or historical context bias). Correcting this requires verifying intermediate proofs and causal linkages.`
-      },
-      {
-        q: `What experimental or evidentiary test is used to verify the mechanisms of "${topic}"?`,
-        a: `Researchers and scholars isolate the independent variable using controlled negative/positive controls or quantitative statistical analyses, confirming that observed outputs cannot be attributed to ambient confounding factors.`
-      },
-      {
-        q: `How does "${topic}" connect to broader foundational paradigms within this academic discipline?`,
-        a: `It exemplifies universal principles of conservation, optimization, structural tension, and systemic equilibrium that recur across advanced coursework in this field.`
-      }
-    ];
-
-    let tIdx = 0;
-    while (cards.length < count && tIdx < genericTemplates.length) {
-      const t = genericTemplates[tIdx++];
-      cards.push({
-        id: 'fc-gen-' + Date.now() + '-' + (cards.length + 1),
-        retrievalPrompt: t.q,
-        mechanisticExplanation: t.a,
-        masteryLevel: 0
-      });
     }
 
     return cards.slice(0, count);
