@@ -696,7 +696,24 @@ class StorageManager {
   }
 
   saveAssignments(assignments) {
-    localStorage.setItem(STORAGE_KEYS.ASSIGNMENTS, JSON.stringify(assignments));
+    try {
+      localStorage.setItem(STORAGE_KEYS.ASSIGNMENTS, JSON.stringify(assignments));
+    } catch (e) {
+      // If localStorage quota exceeded due to large pasted images, strip previewUrl from older assignments and retry
+      console.warn('localStorage quota reached, compacting older image attachments:', e);
+      const compacted = assignments.map((a, idx) => {
+        if (idx > 0 && a.attachment && a.attachment.previewUrl) {
+          return { ...a, attachment: { ...a.attachment, previewUrl: null } };
+        }
+        return a;
+      });
+      try {
+        localStorage.setItem(STORAGE_KEYS.ASSIGNMENTS, JSON.stringify(compacted));
+      } catch (e2) {
+        const noImages = compacted.map(a => a.attachment ? { ...a, attachment: { ...a.attachment, previewUrl: null } } : a);
+        localStorage.setItem(STORAGE_KEYS.ASSIGNMENTS, JSON.stringify(noImages));
+      }
+    }
   }
 
   addAssignment(assignment) {

@@ -130,6 +130,7 @@ class ScholarSwarmOrchestrator {
       assignmentData.walkthroughSummary = architectResult.walkthroughSummary || '';
       assignmentData.qaAnswers = architectResult.qaAnswers || [];
       assignmentData.engineType = architectResult.engineType || engineLabel;
+      assignmentData.geminiError = architectResult.geminiError || null;
       
       const t1Latency = Date.now() - t1Start;
       this.telemetry.emit(
@@ -247,21 +248,65 @@ class ScholarSwarmOrchestrator {
   // AGENT 1: Task Architect
   // =========================================================================
   async runTaskArchitect(rawInput, apiKey) {
+    let geminiError = null;
     if (apiKey) {
       try {
         return await this.callGeminiArchitect(rawInput, apiKey);
       } catch (e) {
-        console.warn('Gemini Architect failed or quota exceeded, falling back to local heuristic knowledge engine:', e);
+        geminiError = e.message || String(e);
+        console.warn('Gemini Architect failed, falling back to local heuristic engine:', e);
       }
     }
-    return this.heuristicArchitect(rawInput);
+    const fallback = this.heuristicArchitect(rawInput);
+    if (geminiError) fallback.geminiError = geminiError;
+    return fallback;
   }
 
   heuristicArchitect(rawInput) {
     const baseResult = this.buildHeuristicArchitectBase(rawInput);
     const qaBundle = this.buildHeuristicQA(rawInput, baseResult.subtasks);
+
+    // If the student asked specific questions/problems (rather than an AP preset essay),
+    // build the Guided Walkthrough steps directly from WHAT THEY ASKED FOR!
+    const isPresetEssay = /(7-document dbq|electrophoresis restriction digest|optimizing cylindrical container|hamlet's "to be or not to be")/i.test(rawInput.rawPrompt || '');
+    let finalSubtasks = baseResult.subtasks;
+
+    if (!isPresetEssay && qaBundle.qaAnswers && qaBundle.qaAnswers.length > 0) {
+      // Check if we got real specific Q&As (e.g. multiple questions or a step-by-step math/topic solution)
+      if (qaBundle.qaAnswers.length >= 2) {
+        finalSubtasks = qaBundle.qaAnswers.slice(0, 6).map((qa, idx) => ({
+          id: 'sub-' + Date.now() + '-' + (idx + 1),
+          sequenceOrder: idx + 1,
+          title: qa.question.length > 72 ? qa.question.slice(0, 69) + '...' : qa.question,
+          description: qa.answer,
+          durationMinutes: 15,
+          cognitiveLoad: idx === 0 ? 'High' : idx === qaBundle.qaAnswers.length - 1 ? 'Low' : 'Medium',
+          completed: false
+        }));
+      } else if (qaBundle.qaAnswers.length === 1 && qaBundle.qaAnswers[0].answer.includes('\n')) {
+        // Split a single multi-step solution (e.g. Step 1 / Step 2 / Final Answer) into interactive walkthrough steps!
+        const single = qaBundle.qaAnswers[0];
+        const parts = single.answer.split(/\n+/).map(p => p.trim()).filter(Boolean);
+        if (parts.length >= 2) {
+          finalSubtasks = parts.slice(0, 5).map((part, idx) => ({
+            id: 'sub-' + Date.now() + '-' + (idx + 1),
+            sequenceOrder: idx + 1,
+            title: idx === parts.length - 1 && /final answer/i.test(part)
+              ? 'Final Answer & Verification'
+              : `Walkthrough Step ${idx + 1}: ${single.question.slice(0, 48)}${single.question.length > 48 ? '...' : ''}`,
+            description: part,
+            durationMinutes: 15,
+            cognitiveLoad: idx === 0 ? 'High' : 'Medium',
+            completed: false
+          }));
+        }
+      }
+    }
+
     return {
       ...baseResult,
+      subtasks: finalSubtasks,
+      totalEstimatedMinutes: finalSubtasks.reduce((sum, s) => sum + (s.durationMinutes || 15), 0),
       walkthroughSummary: qaBundle.walkthroughSummary,
       qaAnswers: qaBundle.qaAnswers,
       engineType: 'Local Heuristic Knowledge Engine'
@@ -1000,30 +1045,54 @@ Return ONLY a valid JSON object matching this schema:
     const parts = [{ text: prompt }];
     if (hasAttachment) {
       parts.push({
-        inline_data: {
-          mime_type: rawInput.attachment.type,
+        inlineData: {
+          mimeType: rawInput.attachment.type,
           data: rawInput.attachment.base64
         }
       });
     }
 
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts }],
-        generationConfig: {
-          responseMimeType: 'application/json'
-        }
-      })
-    });
+    const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+    let lastError = null;
+    let data = null;
 
-    if (!response.ok) {
-      const errText = await response.text().catch(() => '');
-      throw new Error(`Gemini API call failed (${response.status}): ${errText.slice(0, 140)}`);
+    for (const modelName of modelsToTry) {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            maxOutputTokens: 8192
+          }
+        })
+      });
+
+      if (response.ok) {
+        data = await response.json();
+        break;
+      } else {
+        const errText = await response.text().catch(() => '');
+        let errMsg = `HTTP ${response.status}`;
+        try {
+          const errJson = JSON.parse(errText);
+          if (errJson.error && errJson.error.message) errMsg = errJson.error.message;
+        } catch (_) {
+          if (errText) errMsg = errText.slice(0, 140);
+        }
+        lastError = new Error(`Gemini (${modelName}): ${errMsg}`);
+        if (response.status === 400 || response.status === 401 || response.status === 403) {
+          throw lastError; // Auth / bad key error — don't bother retrying another model
+        }
+      }
     }
-    const data = await response.json();
-    const rawText = data.candidates[0].content.parts[0].text.trim();
+
+    if (!data || !data.candidates || !data.candidates[0] || !data.candidates[0].content) {
+      throw lastError || new Error('Gemini returned an empty response.');
+    }
+
+    const rawText = data.candidates[0].content.parts.map(p => p.text || '').join('').trim();
     const cleanJson = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
     const parsed = JSON.parse(cleanJson);
     
