@@ -669,6 +669,34 @@ document.addEventListener('DOMContentLoaded', () => {
       ingestAlert.innerHTML = '⚙️ <strong>4-Agent Swarm Active:</strong> Reading your input, answering questions, building step-by-step walkthrough, and scheduling before bedtime...';
       lucide.createIcons();
 
+      // Lazy client-side OCR for pasted/uploaded pictures when no Gemini API key is configured
+      const profile = window.scholarStorage.getProfile();
+      if (assignmentInputMode === 'file' && pendingAttachment && pendingAttachment.isImage && !profile.geminiApiKey && !pendingAttachment.textContent) {
+        try {
+          ingestAlert.innerHTML = '🔍 <strong>Reading text from your picture...</strong> Running browser OCR so we can answer the questions on it directly.';
+          if (!window.Tesseract) {
+            await new Promise((resolve, reject) => {
+              const s = document.createElement('script');
+              s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+              s.onload = resolve;
+              s.onerror = reject;
+              document.head.appendChild(s);
+            });
+          }
+          if (window.Tesseract && window.Tesseract.recognize) {
+            const ocrPromise = window.Tesseract.recognize(pendingAttachment.previewUrl, 'eng');
+            const timeoutPromise = new Promise((_, rej) => setTimeout(() => rej(new Error('OCR timeout')), 15000));
+            const ocrRes = await Promise.race([ocrPromise, timeoutPromise]);
+            const extracted = ocrRes && ocrRes.data && ocrRes.data.text ? ocrRes.data.text.trim() : '';
+            if (extracted.length >= 4) {
+              pendingAttachment.textContent = extracted;
+            }
+          }
+        } catch (ocrErr) {
+          console.warn('Browser OCR skipped or timed out:', ocrErr);
+        }
+      }
+
       try {
         const result = await window.scholarSwarm.processAssignment({
           title: title || (pendingAttachment ? pendingAttachment.name.replace(/\.[^.]+$/, '') : 'New Assignment'),
@@ -791,15 +819,21 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    // Direct Q&A answers list
+    // Direct Answers & Worked Solutions list (also generates answers for preloaded assignments on the fly)
     if (qaSection && qaList) {
-      const qas = activeAsg.qaAnswers || [];
+      let qas = activeAsg.qaAnswers || [];
+      if (qas.length === 0 && window.scholarSwarm && window.scholarSwarm.solveQuestionDirectly && activeAsg.rawPrompt) {
+        qas = [{
+          question: activeAsg.title,
+          answer: window.scholarSwarm.solveQuestionDirectly(activeAsg.rawPrompt, activeAsg.rawPrompt, activeAsg.subject, activeAsg)
+        }];
+      }
       if (qas.length > 0) {
         qaSection.classList.remove('hidden');
         qaList.innerHTML = qas.map(qa => `
-          <div class="p-2.5 rounded-lg bg-white border border-slate-200 text-[11px] space-y-1">
+          <div class="p-3 rounded-xl bg-emerald-50/50 border border-emerald-200 text-[11px] space-y-1.5">
             <div class="font-bold text-[#172033]">Q: ${escapeHtml(qa.question)}</div>
-            <div class="text-slate-600 leading-relaxed">${escapeHtml(qa.answer)}</div>
+            <div class="text-slate-700 leading-relaxed whitespace-pre-line"><span class="font-bold text-emerald-800">Answer:</span> ${escapeHtml(qa.answer)}</div>
           </div>
         `).join('');
       } else {

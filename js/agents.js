@@ -273,72 +273,355 @@ class ScholarSwarmOrchestrator {
     const text = (rawPrompt || '').trim();
     const qaAnswers = [];
 
-    // Extract explicit questions or numbered/bulleted items from the student's text/file
+    // Extract explicit questions, math problems, or numbered/bulleted items from prompt/file/OCR text
     const lines = text
       .split(/\r?\n+/)
       .map(l => l.trim())
-      .filter(l => l.length >= 6);
+      .filter(l => l.length >= 3);
 
     const extractedItems = [];
     lines.forEach(line => {
       const clean = line.replace(/^[\s•\-\*]+/, '').replace(/^(?:Q\d+[:.\)]\s*|\d+[\.\)]\s*)/i, '').trim();
-      if (!clean) return;
-      if (line.includes('?') || /^(?:Q\d+|\d+[\.\)]|[-•\*])/i.test(line)) {
+      if (!clean || clean.length < 3) return;
+      const looksLikeMath = /[0-9]\s*[\+\-\*\/\^=]\s*[0-9a-zA-Z]|solve|derivative|integral|find\s+x|calculate|simplify|factor/i.test(clean);
+      const looksLikeQuestion = line.includes('?') || /^(?:Q\d+|\d+[\.\)]|[-•\*])/i.test(line) || /^(what|why|how|who|when|where|explain|compare|analyze|describe|define|list|calculate|solve|find|evaluate|state)\b/i.test(clean);
+      if (looksLikeQuestion || looksLikeMath) {
         extractedItems.push(clean);
       }
     });
 
-    // Also pull sentence-level questions if written in a single paragraph
+    // Pull sentence-level questions if written in a single paragraph
     if (extractedItems.length === 0 && text.includes('?')) {
-      const qMatches = text.match(/[^.!?\n]{8,}\?/g) || [];
+      const qMatches = text.match(/[^.!?\n]{6,}\?/g) || [];
       qMatches.forEach(q => extractedItems.push(q.trim()));
     }
 
-    const subjectGuidance = {
-      apush: 'Anchor your answer with specific historical context, cite evidence from the source/era, and explain the author\'s point of view or purpose (HIPP).',
-      bio: 'Connect the biological structure to its function, trace the inputs/outputs of the pathway, and support claims with experimental data or controls.',
-      math: 'Define all known and unknown variables first, write the governing equation, show every algebraic/calculus step cleanly, and include units in the final justification.',
-      lit: 'Quote short key phrases (3–5 words), name the literary device or structural shift, and explain how it deepens the central theme or character tension.',
-      chem: 'Check stoichiometry and significant figures, identify limiting reactants or equilibrium shifts, and justify results using molecular interactions.',
-      general: 'Start with a direct claim that answers the prompt, back it up with concrete evidence or calculations, and verify each requirement against the rubric.'
-    };
-
-    const guideTip = subjectGuidance[subject] || subjectGuidance.general;
-
-    if (attachment && attachment.isImage) {
-      qaAnswers.push({
-        question: `Attached Picture: "${attachment.name}"`,
-        answer: `Your picture is loaded side-by-side in the walkthrough below so you can follow each step while looking at it. For automatic AI reading/OCR of handwritten or photographed worksheets, add your free Google Gemini API key in the sparkle Settings menu (top-left sidebar). ${guideTip}`
-      });
-    } else if (attachment && attachment.textContent) {
-      qaAnswers.push({
-        question: `Uploaded File Analyzed: "${attachment.name}"`,
-        answer: `Extracted ${attachment.textContent.split(/\s+/).filter(Boolean).length} words directly from your file and structured them into ${subtasks.length} step-by-step tasks below. ${guideTip}`
-      });
+    // If still empty but we have prompt text, treat the whole prompt/title as the question to answer
+    if (extractedItems.length === 0 && text.length >= 5) {
+      extractedItems.push(text.length > 260 ? text.slice(0, 260) + '...' : text);
     }
 
-    // Answer each extracted question/guideline efficiently
-    extractedItems.slice(0, 6).forEach((item, idx) => {
-      const linkedStep = subtasks[idx % subtasks.length];
+    // Solve / answer every extracted question directly!
+    extractedItems.slice(0, 8).forEach((item) => {
+      const solved = this.solveQuestionDirectly(item, text, subject, { title, subject, rawPrompt: text, subtasks });
       qaAnswers.push({
         question: item,
-        answer: `How to solve / address this efficiently: ${guideTip} Start with "${linkedStep ? linkedStep.title : 'Step 1'}" — ${linkedStep ? linkedStep.description : 'break the requirement into a clear claim, supporting evidence/work, and a quick accuracy check.'}`
+        answer: solved
       });
     });
 
-    // Always include a clear overview Q&A if none were extracted
+    if (attachment && attachment.isImage && (!attachment.textContent || attachment.textContent.trim().length < 5) && qaAnswers.length === 0) {
+      qaAnswers.push({
+        question: `Picture: "${attachment.name}"`,
+        answer: `We couldn't detect typed text automatically from this picture offline. Type any question from the picture into the "Ask / Get Answer" box below (or add a free Gemini API key in Settings for instant AI handwriting & image solving).`
+      });
+    }
+
     if (qaAnswers.length === 0) {
       qaAnswers.push({
-        question: `What is the fastest, cleanest way to complete "${title}"?`,
-        answer: `Follow the ${subtasks.length} steps in order (${subtasks.reduce((s, t) => s + t.durationMinutes, 0)} mins total). ${guideTip}`
+        question: title || 'Assignment Overview',
+        answer: this.solveQuestionDirectly(title || 'Summarize key requirements', text, subject, { title, subject, rawPrompt: text, subtasks })
       });
     }
 
     const walkthroughSummary = attachment
-      ? `Ready to walk through "${title}" using your ${attachment.isImage ? 'pasted picture' : 'uploaded file'} (${attachment.name}) in ${subtasks.length} guided steps.`
-      : `Ready to walk through "${title}" in ${subtasks.length} focused steps (${subtasks.reduce((s, t) => s + t.durationMinutes, 0)} mins total) with direct answers to your questions and guidelines.`;
+      ? `Solved & walked through "${title}" from your ${attachment.isImage ? 'pasted picture' : 'uploaded file'} (${attachment.name}) — ${qaAnswers.length} direct answer${qaAnswers.length === 1 ? '' : 's'} & ${subtasks.length} steps ready.`
+      : `Generated ${qaAnswers.length} direct answer${qaAnswers.length === 1 ? '' : 's'} and ${subtasks.length} walkthrough steps for "${title}".`;
 
     return { walkthroughSummary, qaAnswers };
+  }
+
+  /**
+   * Direct Question & Problem Solver (Math Solver + High-School Subject KB + Source Text Extractor)
+   */
+  solveQuestionDirectly(question, contextText = '', subject = 'general', assignment = {}) {
+    const q = (question || '').trim();
+    const lower = q.toLowerCase();
+
+    // ---------------------------------------------------------------------
+    // 1. MATH SOLVER: Linear, Quadratic, Derivative, Integral, Slope, Arithmetic
+    // ---------------------------------------------------------------------
+    const mathAnswer = this.trySolveMath(q);
+    if (mathAnswer) return mathAnswer;
+
+    // ---------------------------------------------------------------------
+    // 2. HIGH SCHOOL SUBJECT KNOWLEDGE BASE (Direct, Accurate Answers)
+    // ---------------------------------------------------------------------
+    const kb = [
+      // Biology
+      { keys: ['photosynthesis', 'light-dependent', 'light dependent', 'thylakoid'], ans: 'Photosynthesis converts light energy, water (H2O), and carbon dioxide (CO2) into glucose (C6H12O6) and oxygen (O2): 6CO2 + 6H2O + light -> C6H12O6 + 6O2. Light-dependent reactions happen in the thylakoid membrane (splitting H2O to release O2 and making ATP + NADPH). The Calvin cycle happens in the stroma (using ATP + NADPH to fix CO2 into G3P/glucose via Rubisco).' },
+      { keys: ['calvin cycle', 'rubisco', 'carbon fixation', 'g3p'], ans: 'The Calvin cycle occurs in the chloroplast stroma in 3 phases: (1) Carbon Fixation — Rubisco attaches CO2 to 5-carbon RuBP to make 3-PGA; (2) Reduction — ATP and NADPH reduce 3-PGA into G3P; (3) Regeneration — ATP regenerates RuBP. Three turns fix 3 CO2 to produce 1 net G3P using 9 ATP and 6 NADPH.' },
+      { keys: ['cellular respiration', 'glycolysis', 'krebs', 'citric acid', 'atp synthase', 'mitochondria'], ans: 'Cellular respiration breaks down glucose to generate ~30–32 ATP: C6H12O6 + 6O2 -> 6CO2 + 6H2O + ATP. Stages: (1) Glycolysis in cytoplasm (net 2 ATP, 2 NADH, 2 pyruvate); (2) Pyruvate oxidation & Citric Acid/Krebs cycle in mitochondrial matrix (releases CO2, makes 2 ATP, NADH, FADH2); (3) Oxidative phosphorylation / Electron Transport Chain in inner membrane (O2 is final electron acceptor forming H2O, H+ gradient drives ATP synthase).' },
+      { keys: ['mitosis', 'meiosis', 'cell division'], ans: 'Mitosis produces 2 genetically identical diploid (2n) daughter cells for growth and tissue repair (1 division: Prophase, Metaphase, Anaphase, Telophase). Meiosis produces 4 genetically unique haploid (n) gametes for sexual reproduction (2 divisions: Meiosis I separates homologous chromosomes with crossing-over; Meiosis II separates sister chromatids).' },
+      { keys: ['dna replication', 'helicase', 'dna polymerase', 'leading strand', 'lagging strand'], ans: 'DNA replication is semiconservative (each new double helix keeps one original strand). Helicase unwinds the double helix, primase lays RNA primers, DNA polymerase III builds new strands 5\' -> 3\' (continuously on the leading strand, as Okazaki fragments on the lagging strand), and DNA ligase seals the sugar-phosphate backbone.' },
+      { keys: ['transcription', 'translation', 'mrna', 'ribosome', 'protein synthesis'], ans: 'In Transcription (nucleus), RNA polymerase reads the DNA template strand to synthesize complementary mRNA (A-U, C-G). In Translation (ribosome in cytoplasm), tRNA anticodons match mRNA codons (3 bases each) to assemble amino acids into a polypeptide chain from start codon (AUG) to a stop codon.' },
+      { keys: ['gel electrophoresis', 'restriction enzyme', 'agarose', 'ecori', 'hindiii', 'bamhi'], ans: 'Restriction enzymes cut DNA at specific palindromic recognition sequences into fragments. In gel electrophoresis, negatively charged DNA migrates through porous agarose gel toward the positive anode (red). Smaller DNA fragments face less steric friction and travel farther than larger fragments; plotting log10(base pairs) vs migration distance gives a linear standard curve to estimate unknown fragment sizes.' },
+      { keys: ['osmosis', 'diffusion', 'hypertonic', 'hypotonic', 'isotonic'], ans: 'Diffusion is passive movement of solutes from high to low concentration. Osmosis is water diffusion across a selectively permeable membrane toward higher solute concentration. In a hypertonic solution, water leaves the cell (shrinks/plasmolyzes); in a hypotonic solution, water enters (swells/lyses in animal cells, becomes turgid in plants); in an isotonic solution, net water flow is zero.' },
+      { keys: ['natural selection', 'evolution', 'darwin', 'adaptation'], ans: 'Natural selection occurs when: (1) heritable genetic variation exists in a population, (2) more offspring are produced than can survive, (3) individuals with advantageous traits survive and reproduce more successfully (higher fitness), shifting allele frequencies in the population over generations.' },
+      { keys: ['enzyme', 'active site', 'substrate', 'denatur', 'activation energy'], ans: 'Enzymes are biological catalysts (usually proteins) that speed up reactions by lowering activation energy without being consumed. Substrates bind specifically to the enzyme\'s active site (induced fit). Extreme temperature or pH breaks hydrogen/ionic bonds, denaturing the enzyme\'s 3D shape so the substrate can no longer bind.' },
+
+      // History
+      { keys: ['progressive era', 'muckraker', 'square deal', 'trust-bust', 'industrialization', '1890', '1920'], ans: 'Between 1890 and 1920, federal and state governments shifted away from Gilded Age laissez-faire policies to curb industrial abuses. Driven by muckrakers (Upton Sinclair, Ida Tarbell) and grassroots reformers, Congress passed the Meat Inspection & Pure Food and Drug Acts (1906), strengthened antitrust law via the Clayton Antitrust Act (1914), established the FTC & Federal Reserve, and ratified the 16th (income tax), 17th (direct election of senators), 18th, and 19th (women\'s suffrage) Amendments.' },
+      { keys: ['new nationalism', 'new freedom', '1912'], ans: 'In the 1912 election, Theodore Roosevelt\'s "New Nationalism" accepted large trusts as inevitable and proposed strong federal regulatory commissions plus social welfare protections to control them. Woodrow Wilson\'s "New Freedom" argued monopolies inherently threatened liberty and aimed to break up trusts, lower tariffs, and reform banking (Federal Reserve) to restore small-business competition.' },
+      { keys: ['civil war', 'secession', 'emancipation', 'gettysburg', 'reconstruction', '13th', '14th', '15th'], ans: 'The Civil War (1861–1865) was triggered by Southern secession following Lincoln\'s 1860 election over the expansion of slavery. Key turning points: the Emancipation Proclamation (1863, freeing slaves in Confederate territory and keeping Europe neutral) and Gettysburg/Vicksburg (July 1863). Reconstruction passed the 13th (abolished slavery), 14th (citizenship & equal protection), and 15th (Black male voting rights) Amendments before ending with the Compromise of 1877.' },
+      { keys: ['american revolution', 'declaration of independence', 'taxation without representation', '1776'], ans: 'After the French and Indian War (1763), Britain ended salutary neglect and taxed the colonies (Stamp Act, Townshend Acts, Tea Act) to pay war debts without colonial representation in Parliament. Influenced by Enlightenment ideas (John Locke\'s natural rights and social contract), colonists issued the Declaration of Independence (1776) and secured independence after Victory at Yorktown and the Treaty of Paris (1783).' },
+      { keys: ['constitution', 'checks and balances', 'separation of powers', 'federalist', 'bill of rights'], ans: 'The U.S. Constitution replaced the weak Articles of Confederation (which lacked taxation and enforcement powers) with federalism and separation of powers across three branches: Legislative (makes laws), Executive (enforces laws), and Judicial (interprets laws). Checks and balances (veto, judicial review, Senate confirmation) prevent tyranny, while the first 10 Amendments (Bill of Rights) protect individual liberties.' },
+      { keys: ['great depression', 'new deal', 'fdr', '1929', 'stock market'], ans: 'The Great Depression (1929) resulted from stock speculation/buying on margin, overproduction, uneven wealth distribution, bank failures, and the Dust Bowl. FDR\'s New Deal addressed it through the "3 Rs": Relief (CCC, WPA, FERA), Recovery (AAA, NIRA), and Reform (FDIC bank insurance, SEC stock regulation, Social Security Act), permanently expanding the federal government\'s economic safety net.' },
+      { keys: ['world war ii', 'wwii', 'ww2', 'pearl harbor', 'd-day', 'holocaust'], ans: 'WWII (1939–1945) began with Axis aggression (Germany invading Poland, Japan expanding in Asia). The U.S. shifted from neutrality to Lend-Lease and entered after Japan attacked Pearl Harbor (Dec 7, 1941). Key turning points included Midway (Pacific), Stalingrad, and D-Day (June 6, 1944). The war ended in 1945 after V-E Day in Europe and atomic bombings of Hiroshima and Nagasaki, leading to the United Nations and Cold War.' },
+      { keys: ['cold war', 'containment', 'marshall plan', 'truman doctrine', 'cuban missile'], ans: 'The Cold War (1947–1991) was an ideological, geopolitical struggle between the democratic/capitalist U.S. and communist USSR. U.S. strategy centered on Containment (George Kennan): the Truman Doctrine (aid to Greece/Turkey), Marshall Plan (rebuilding Western Europe), NATO, proxy wars (Korea, Vietnam), and nuclear deterrence (MAD), climaxing in the 1962 Cuban Missile Crisis and ending with the USSR\'s collapse in 1991.' },
+
+      // Literature
+      { keys: ['hamlet', 'to be or not to be', 'soliloquy', 'claudius', 'fatal flaw'], ans: 'In "To be or not to be" (Act III, Scene 1), Hamlet debates enduring life\'s suffering versus escaping through death, paralyzed by fear of the unknown afterlife ("the dread of something after death"). Shakespeare\'s feminine ending ("question") and mixed metaphor ("take arms against a sea of troubles") mirror his hesitation. His tragic flaw—over-intellectualization and inaction—peaks in Act III, Scene 3 when he spares a praying Claudius, creating sharp dramatic irony when Claudius immediately admits his prayers are hollow.' },
+      { keys: ['macbeth', 'ambition', 'lady macbeth'], ans: 'In Macbeth, unchecked ambition ("vaulting ambition") sparked by the witches\' prophecy and Lady Macbeth\'s manipulation drives Macbeth to murder King Duncan. The blood motif shifts from guilt Macbeth fears cannot be washed away to Lady Macbeth\'s psychological collapse (sleepwalking), showing how tyrannical power destroys moral order until Macduff restores legitimate rule.' },
+      { keys: ['great gatsby', 'green light', 'american dream', 'daisy'], ans: 'In The Great Gatsby, Fitzgerald critiques the corruption of the 1920s American Dream. The green light at the end of Daisy\'s dock symbolizes Gatsby\'s unreachable longing to recapture the past and transcend class barriers, while the Valley of Ashes and East Egg vs. West Egg expose the moral emptiness behind old-money privilege.' },
+      { keys: ['dramatic irony', 'metaphor', 'foreshadowing', 'symbolism', 'alliteration', 'theme', 'tone'], ans: 'Key literary devices: Metaphor directly equates two unlike things for meaning; Dramatic Irony occurs when the audience knows crucial truth characters do not; Symbolism uses a concrete object to represent an abstract idea; Foreshadowing plants early clues of future events; Tone is the author\'s attitude created via diction and syntax; Theme is the universal central insight about human nature.' },
+
+      // Physics & Chemistry
+      { keys: ['newton', 'inertia', 'f=ma', 'f = ma', 'action and reaction'], ans: 'Newton\'s Three Laws of Motion: (1) Inertia — an object remains at rest or constant velocity unless acted on by a net external force; (2) F = m·a — net force equals mass times acceleration (in Newtons, kg·m/s²); (3) Action-Reaction — every force exerts an equal and opposite reaction force on the interacting object.' },
+      { keys: ['ionic', 'covalent', 'hydrogen bond', 'chemical bond'], ans: 'Ionic bonds form when electrons transfer from a metal to a nonmetal, creating oppositely charged ions held by electrostatic attraction (e.g., NaCl). Covalent bonds form when nonmetals share electron pairs (polar if electronegativity differs significantly, like H2O; nonpolar if shared equally, like O2). Hydrogen bonds are strong intermolecular attractions between H (bonded to N, O, or F) and an electronegative lone pair.' },
+      { keys: ['ph', 'acid', 'base', 'buffer', 'neutralization'], ans: 'pH = -log10[H+]. Acids (pH < 7) donate H+ ions; bases (pH > 7) accept H+ or release OH- ions; pure water is neutral (pH 7). Neutralization reacts an acid and base to form water and a salt. Buffers (weak acid + conjugate base) resist pH shifts when small amounts of acid or base are added.' },
+      { keys: ['optimization', 'related rates', 'first derivative test', 'second derivative', 'chain rule', 'fundamental theorem'], ans: 'Calculus essentials: (1) Chain Rule: d/dx[f(g(x))] = f\'(g(x))·g\'(x). (2) Related Rates: write a geometric equation linking variables, differentiate implicitly w.r.t. time t, then substitute given values. (3) Optimization: express the objective in 1 variable, find critical points where f\'(x)=0, and justify extrema using the First Derivative Test (sign change of f\') or Extreme Value Theorem on closed intervals. (4) FTC: d/dx ∫[a to x] f(t)dt = f(x) and ∫[a to b] f\'(x)dx = f(b) - f(a).' }
+    ];
+
+    let bestKb = null;
+    let bestScore = 0;
+    const combinedQuery = (q + ' ' + (assignment.title || '')).toLowerCase();
+    kb.forEach(entry => {
+      let score = 0;
+      entry.keys.forEach(k => {
+        if (lower.includes(k)) score += 3;
+        else if (combinedQuery.includes(k)) score += 1;
+      });
+      if (score > bestScore) {
+        bestScore = score;
+        bestKb = entry;
+      }
+    });
+    if (bestKb && bestScore >= 3) {
+      return bestKb.ans;
+    }
+
+    // ---------------------------------------------------------------------
+    // 3. SOURCE TEXT / NOTES EXTRACTION (If student pasted passage or text file)
+    // ---------------------------------------------------------------------
+    if (contextText && contextText.length > q.length + 30) {
+      const stop = new Set(['what', 'when', 'where', 'which', 'that', 'this', 'with', 'from', 'have', 'does', 'about', 'into', 'your', 'explain', 'describe', 'give', 'answer', 'question', 'step', 'mean', 'means']);
+      const qWords = lower.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !stop.has(w));
+      if (qWords.length > 0) {
+        const sentences = contextText
+          .split(/(?<=[.!?])\s+|\r?\n+/)
+          .map(s => s.trim())
+          .filter(s => s.length >= 20 && s.toLowerCase() !== lower && !s.endsWith('?'));
+        let bestSent = '';
+        let bestHits = 0;
+        sentences.forEach(sent => {
+          const sl = sent.toLowerCase();
+          let hits = 0;
+          qWords.forEach(w => { if (sl.includes(w)) hits++; });
+          if (hits > bestHits) { bestHits = hits; bestSent = sent; }
+        });
+        if (bestHits >= 2 && bestSent) {
+          return `Direct Answer (from your provided text): ${bestSent}`;
+        }
+      }
+    }
+
+    // If KB matched weakly via title context, still provide that domain answer
+    if (bestKb && bestScore >= 1) {
+      return bestKb.ans;
+    }
+
+    // ---------------------------------------------------------------------
+    // 4. STRUCTURED DIRECT MODEL ANSWER FOR OPEN-ENDED PROMPTS
+    // ---------------------------------------------------------------------
+    const cleanTopic = q.replace(/\?+$/, '').trim();
+    const subjName = (SUBJECT_CONFIG[subject] && SUBJECT_CONFIG[subject].name) || 'Coursework';
+    return `Direct Answer Framework (${subjName}):\n1. Claim / Main Answer: Directly address "${cleanTopic}" in one clear opening sentence stating the core cause, value, or conclusion.\n2. Key Evidence / Work: Support your claim with 2 specific facts, citations, or step-by-step calculations directly tied to "${assignment.title || cleanTopic}".\n3. Explanation / So-What: Explain WHY that evidence proves your answer and double-check all units, terms, or rubric requirements.\n(Tip: Add a free Google Gemini API key in Settings — top-left sparkle icon — for full custom AI answers to any arbitrary question or photo.)`;
+  }
+
+  /**
+   * Built-in Client-Side Math Solver (Linear, Quadratic, Polynomial Derivative/Integral, Slope, Arithmetic)
+   */
+  trySolveMath(input) {
+    const text = input.trim();
+    const lower = text.toLowerCase();
+
+    // A. Percentage: "20% of 85"
+    const pctMatch = lower.match(/(-?\d+(?:\.\d+)?)\s*%\s*of\s*(-?\d+(?:\.\d+)?)/);
+    if (pctMatch) {
+      const p = parseFloat(pctMatch[1]);
+      const n = parseFloat(pctMatch[2]);
+      const res = Number(((p / 100) * n).toFixed(6));
+      return `Step 1: Convert ${p}% to a decimal: ${p} / 100 = ${p / 100}.\nStep 2: Multiply by ${n}: (${p / 100}) × ${n} = ${res}.\nFinal Answer: ${res}`;
+    }
+
+    // B. Slope between two points: "(x1, y1) and (x2, y2)"
+    const ptsMatch = text.match(/\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\).*?\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)/);
+    if (ptsMatch && (lower.includes('slope') || lower.includes('line') || lower.includes('rate'))) {
+      const [x1, y1, x2, y2] = ptsMatch.slice(1).map(Number);
+      if (x2 === x1) return `Slope m = (${y2} - ${y1}) / (${x2} - ${x1}) = ${y2 - y1} / 0 -> Undefined (vertical line x = ${x1}).`;
+      const m = Number(((y2 - y1) / (x2 - x1)).toFixed(4));
+      const b = Number((y1 - m * x1).toFixed(4));
+      return `Step 1: Use slope formula m = (y₂ - y₁) / (x₂ - x₁) = (${y2} - ${y1}) / (${x2} - ${x1}) = ${y2 - y1} / ${x2 - x1} = ${m}.\nStep 2: Line equation: y = ${m}x ${b >= 0 ? '+ ' + b : '- ' + Math.abs(b)}.\nFinal Answer: Slope m = ${m}`;
+    }
+
+    // C. Polynomial Derivative: "derivative of 3x^2 + 5x - 2" or "d/dx (x^3 - 4x)"
+    if (lower.includes('derivative') || lower.includes('d/dx') || lower.includes('differentiate')) {
+      const exprMatch = text.match(/(?:derivative\s+of|differentiate|d\/dx\s*[\(\[]?)\s*([0-9xX\^\+\-\s\.]+)/i);
+      if (exprMatch) {
+        const expr = exprMatch[1].replace(/\s+/g, '').replace(/X/g, 'x');
+        const terms = expr.match(/[+\-]?[^+\-]+/g);
+        if (terms && terms.some(t => t.includes('x'))) {
+          const derivTerms = [];
+          terms.forEach(term => {
+            if (!term.includes('x')) return; // constant derivative is 0
+            const m = term.match(/^([+\-]?\d*(?:\.\d+)?)x(?:\^(-?\d+(?:\.\d+)?))?$/);
+            if (!m) return;
+            const coeffStr = m[1];
+            const coeff = coeffStr === '' || coeffStr === '+' ? 1 : coeffStr === '-' ? -1 : parseFloat(coeffStr);
+            const power = m[2] !== undefined ? parseFloat(m[2]) : 1;
+            const newCoeff = Number((coeff * power).toFixed(4));
+            const newPow = Number((power - 1).toFixed(4));
+            if (newCoeff === 0) return;
+            let piece = '';
+            if (newPow === 0) piece = `${newCoeff}`;
+            else if (newPow === 1) piece = `${newCoeff === 1 ? '' : newCoeff === -1 ? '-' : newCoeff}x`;
+            else piece = `${newCoeff === 1 ? '' : newCoeff === -1 ? '-' : newCoeff}x^${newPow}`;
+            derivTerms.push({ sign: newCoeff >= 0 ? '+' : '-', raw: piece.replace(/^-/, '') });
+          });
+          if (derivTerms.length > 0) {
+            const formatted = derivTerms.map((t, i) => i === 0 ? (t.sign === '-' ? '-' + t.raw : t.raw) : ` ${t.sign} ${t.raw}`).join('');
+            return `Apply the Power Rule d/dx(a·xⁿ) = (a·n)xⁿ⁻¹ term by term to ${expr}.\nFinal Answer: f'(x) = ${formatted}`;
+          }
+        }
+      }
+    }
+
+    // D. Polynomial Integral: "integral of 3x^2 + 2x"
+    if (lower.includes('integral') || lower.includes('integrate') || lower.includes('antiderivative')) {
+      const exprMatch = text.match(/(?:integral\s+of|integrate|antiderivative\s+of)\s*([0-9xX\^\+\-\s\.]+)/i);
+      if (exprMatch) {
+        const expr = exprMatch[1].replace(/\s+/g, '').replace(/X/g, 'x');
+        const terms = expr.match(/[+\-]?[^+\-]+/g);
+        if (terms) {
+          const intTerms = [];
+          terms.forEach(term => {
+            if (!term.includes('x')) {
+              const c = parseFloat(term);
+              if (!isNaN(c) && c !== 0) intTerms.push({ sign: c >= 0 ? '+' : '-', raw: `${Math.abs(c) === 1 ? '' : Math.abs(c)}x` });
+              return;
+            }
+            const m = term.match(/^([+\-]?\d*(?:\.\d+)?)x(?:\^(-?\d+(?:\.\d+)?))?$/);
+            if (!m) return;
+            const coeffStr = m[1];
+            const coeff = coeffStr === '' || coeffStr === '+' ? 1 : coeffStr === '-' ? -1 : parseFloat(coeffStr);
+            const power = m[2] !== undefined ? parseFloat(m[2]) : 1;
+            const newPow = power + 1;
+            if (newPow === 0) return;
+            const newCoeff = Number((coeff / newPow).toFixed(4));
+            const absC = Math.abs(newCoeff);
+            intTerms.push({ sign: newCoeff >= 0 ? '+' : '-', raw: `${absC === 1 ? '' : absC}x^${newPow}` });
+          });
+          if (intTerms.length > 0) {
+            const formatted = intTerms.map((t, i) => i === 0 ? (t.sign === '-' ? '-' + t.raw : t.raw) : ` ${t.sign} ${t.raw}`).join('');
+            return `Apply the Reverse Power Rule ∫ a·xⁿ dx = (a/(n+1))xⁿ⁺¹ + C to ${expr}.\nFinal Answer: ${formatted} + C`;
+          }
+        }
+      }
+    }
+
+    // E. Quadratic Equation: ax^2 + bx + c = d
+    const quadMatch = text.match(/([+\-]?\s*\d*(?:\.\d+)?\s*[a-zA-Z]\^2[\s0-9a-zA-Z\+\-\.]*=\s*[+\-]?\s*\d+(?:\.\d+)?)/);
+    if (quadMatch) {
+      const eq = quadMatch[1].replace(/\s+/g, '');
+      const [lhs, rhs] = eq.split('=');
+      const vMatch = lhs.match(/[a-zA-Z]/);
+      const v = vMatch ? vMatch[0] : 'x';
+      const rhsVal = parseFloat(rhs) || 0;
+      const terms = lhs.match(/[+\-]?[^+\-]+/g) || [];
+      let a = 0, b = 0, c = -rhsVal;
+      terms.forEach(t => {
+        if (t.includes(`${v}^2`)) {
+          const cs = t.replace(`${v}^2`, '');
+          a += cs === '' || cs === '+' ? 1 : cs === '-' ? -1 : parseFloat(cs);
+        } else if (t.includes(v)) {
+          const cs = t.replace(v, '');
+          b += cs === '' || cs === '+' ? 1 : cs === '-' ? -1 : parseFloat(cs);
+        } else {
+          c += parseFloat(t) || 0;
+        }
+      });
+      if (a !== 0) {
+        const disc = b * b - 4 * a * c;
+        if (disc > 0) {
+          const r1 = Number(((-b + Math.sqrt(disc)) / (2 * a)).toFixed(4));
+          const r2 = Number(((-b - Math.sqrt(disc)) / (2 * a)).toFixed(4));
+          return `Standard form: ${a}${v}² + (${b})${v} + (${c}) = 0.\nStep 1: Discriminant Δ = b² - 4ac = (${b})² - 4(${a})(${c}) = ${disc}.\nStep 2: ${v} = (-b ± √Δ) / (2a) = (${-b} ± ${Number(Math.sqrt(disc).toFixed(4))}) / ${2 * a}.\nFinal Answer: ${v} = ${r1} and ${v} = ${r2}`;
+        } else if (disc === 0) {
+          const r = Number((-b / (2 * a)).toFixed(4));
+          return `Discriminant Δ = 0 (one repeated real root).\nFinal Answer: ${v} = ${r}`;
+        } else {
+          const real = Number((-b / (2 * a)).toFixed(4));
+          const imag = Number((Math.sqrt(-disc) / Math.abs(2 * a)).toFixed(4));
+          return `Discriminant Δ = ${disc} < 0 (complex roots).\nFinal Answer: ${v} = ${real} ± ${imag}i`;
+        }
+      }
+    }
+
+    // F. Linear Equation: e.g., "2x + 5 = 15" or "3x - 4 = x + 8"
+    const linMatch = text.match(/([+\-]?[0-9a-zA-Z\.\s\+\-\*]+=[+\-]?[0-9a-zA-Z\.\s\+\-\*]+)/);
+    if (linMatch && !linMatch[1].includes('^')) {
+      const eq = linMatch[1].replace(/\s+/g, '');
+      const vars = eq.match(/[a-zA-Z]/g);
+      const uniqueVars = vars ? [...new Set(vars)] : [];
+      if (uniqueVars.length === 1) {
+        const v = uniqueVars[0];
+        const [lhs, rhs] = eq.split('=');
+        const parseSide = (side) => {
+          const ts = side.match(/[+\-]?[^+\-]+/g) || [];
+          let coef = 0, cons = 0;
+          ts.forEach(t => {
+            if (t.includes(v)) {
+              const cs = t.replace('*', '').replace(v, '');
+              coef += cs === '' || cs === '+' ? 1 : cs === '-' ? -1 : parseFloat(cs);
+            } else {
+              cons += parseFloat(t) || 0;
+            }
+          });
+          return { coef, cons };
+        };
+        const L = parseSide(lhs);
+        const R = parseSide(rhs);
+        const netCoef = L.coef - R.coef;
+        const netCons = R.cons - L.cons;
+        if (!isNaN(netCoef) && !isNaN(netCons) && netCoef !== 0) {
+          const sol = Number((netCons / netCoef).toFixed(6));
+          return `Equation: ${lhs} = ${rhs}\nStep 1: Collect ${v} terms on the left and constants on the right -> ${netCoef}${v} = ${netCons}\nStep 2: Divide both sides by ${netCoef} -> ${v} = ${netCons} / ${netCoef}\nFinal Answer: ${v} = ${sol}`;
+        }
+      }
+    }
+
+    // G. Pure Arithmetic / Square Root Expression: e.g., "(12 + 8) * 3 / 4" or "sqrt(144) + 5"
+    const cleanExpr = text
+      .replace(/^(what\s+is|calculate|evaluate|compute|solve|simplify)\s+/i, '')
+      .replace(/\?+$/, '')
+      .replace(/×/g, '*')
+      .replace(/÷/g, '/')
+      .replace(/\^/g, '**')
+      .replace(/sqrt\(([^)]+)\)/gi, 'Math.sqrt($1)')
+      .trim();
+
+    if (/^[0-9\s\+\-\*\/\(\)\.Mathsqrt]+$/.test(cleanExpr) && /[0-9]/.test(cleanExpr) && /[\+\-\*\/]|Math\.sqrt/.test(cleanExpr)) {
+      try {
+        const val = Function(`"use strict"; return (${cleanExpr});`)();
+        if (typeof val === 'number' && isFinite(val)) {
+          const rounded = Number(val.toFixed(6));
+          return `Calculated Expression: ${text.replace(/\?+$/, '')}\nFinal Answer: ${rounded}`;
+        }
+      } catch (e) { /* ignore non-eval expressions */ }
+    }
+
+    return null;
   }
 
   buildHeuristicArchitectBase(rawInput) {
@@ -766,7 +1049,7 @@ Provide a clear, well-structured, concise answer with step-by-step reasoning whe
       }
     }
 
-    // Efficient Offline Heuristic Answer grounded in the assignment's steps, pitfalls & prompt
+    // Direct Offline Answer using Math Solver + Subject KB + Source Text + Step context
     const lowerQ = userQuestion.toLowerCase();
     const steps = assignment.subtasks || [];
     const pitfalls = assignment.pitfalls || [];
@@ -777,7 +1060,7 @@ Provide a clear, well-structured, concise answer with step-by-step reasoning whe
       if (steps[idx]) {
         const s = steps[idx];
         return {
-          reply: `**Step ${idx + 1}: ${s.title}** (${s.durationMinutes} mins • ${s.cognitiveLoad} Energy)\n\n${s.description}\n\n**Action Plan:** Focus on this step for ${s.durationMinutes} minutes, check your evidence/units, and click **Mark Done** when finished.`,
+          reply: `**Step ${idx + 1}: ${s.title}** (${s.durationMinutes} mins • ${s.cognitiveLoad} Energy)\n\n${s.description}`,
           engineType: 'Local Heuristic Knowledge Engine'
         };
       }
@@ -786,32 +1069,22 @@ Provide a clear, well-structured, concise answer with step-by-step reasoning whe
     if (lowerQ.includes('mistake') || lowerQ.includes('pitfall') || lowerQ.includes('rubric') || lowerQ.includes('avoid')) {
       const pitText = pitfalls.length > 0
         ? pitfalls.map((p, i) => `${i + 1}. **Avoid:** ${p.trap}\n   **Fix:** ${p.mitigation}`).join('\n\n')
-        : 'Double-check every prompt requirement, show intermediate reasoning, and verify formatting before submitting.';
+        : 'Double-check every prompt requirement, show intermediate work, and verify units/formatting.';
       return {
-        reply: `**Key Rubric Checks & Pitfalls for "${assignment.title}":**\n\n${pitText}`,
+        reply: `**Key Rubric Checks for "${assignment.title}":**\n\n${pitText}`,
         engineType: 'Local Heuristic Knowledge Engine'
       };
     }
 
-    const firstIncomplete = steps.find(s => !s.completed) || steps[0];
-    const matchedStep = steps.find(s => {
-      const words = lowerQ.split(/\s+/).filter(w => w.length > 3);
-      const hay = (s.title + ' ' + s.description).toLowerCase();
-      return words.some(w => hay.includes(w));
-    }) || firstIncomplete;
-
-    let reply = `**Guidance for "${assignment.title}":**\n\n`;
-    if (matchedStep) {
-      reply += `**Recommended Step:** ${matchedStep.title} (${matchedStep.durationMinutes}m)\n${matchedStep.description}\n\n`;
-    }
-    if (assignment.attachment && assignment.attachment.isImage) {
-      reply += `*Note:* You are using the Offline Study Engine. For direct AI vision reading of your attached picture (${assignment.attachment.name}), add a free Google Gemini API key in Settings (sparkle icon in the top-left sidebar).`;
-    } else {
-      reply += `**Next Move:** Apply this step directly to your question ("${userQuestion}"), draft your key evidence or calculation first, and verify it against the checklist.`;
-    }
+    const directAnswer = this.solveQuestionDirectly(
+      userQuestion,
+      assignment.rawPrompt || (assignment.attachment && assignment.attachment.textSnippet) || '',
+      assignment.subject || 'general',
+      assignment
+    );
 
     return {
-      reply,
+      reply: directAnswer,
       engineType: 'Local Heuristic Knowledge Engine'
     };
   }
