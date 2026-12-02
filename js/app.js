@@ -712,8 +712,27 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('input-duedate').value = defaultDue;
         updateWordCount();
 
-        ingestAlert.className = 'p-3 rounded-lg border bg-emerald-50 border-emerald-200 text-emerald-800 text-xs block';
-        ingestAlert.innerHTML = `✓ <strong>Walkthrough Ready:</strong> "${escapeHtml(result.assignment.title)}" broken into ${result.assignment.subtasks.length} guided steps (${result.assignment.totalEstimatedMinutes}m total). Follow along on the right!`;
+        const usedGemini = (result.assignment.engineType || '').includes('Gemini');
+        const wasImageOffline = assignmentInputMode === 'file' && result.assignment.attachment && result.assignment.attachment.isImage && !usedGemini;
+
+        if (wasImageOffline) {
+          ingestAlert.className = 'p-3.5 rounded-lg border bg-amber-50 border-amber-300 text-amber-900 text-xs block space-y-2';
+          ingestAlert.innerHTML = `
+            <div><strong>📷 Picture Loaded (Offline Mode):</strong> Offline browser OCR can only read plain text—it cannot <em>see</em> visual diagrams, geometry arrows, tick marks, or handwriting.</div>
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span>Connect a free <strong>Google Gemini API Key</strong> to enable real Vision AI that sees your worksheet and solves every angle/problem!</span>
+              <button type="button" id="btn-inline-open-settings" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] transition shrink-0">
+                Add Free Gemini Key
+              </button>
+            </div>`;
+          const inlineBtn = document.getElementById('btn-inline-open-settings');
+          if (inlineBtn && btnOpenSettings) {
+            inlineBtn.addEventListener('click', () => btnOpenSettings.click());
+          }
+        } else {
+          ingestAlert.className = 'p-3 rounded-lg border bg-emerald-50 border-emerald-200 text-emerald-800 text-xs block';
+          ingestAlert.innerHTML = `✓ <strong>Walkthrough & Answers Ready (${usedGemini ? 'Live Gemini Vision AI' : 'Offline Study Engine'}):</strong> "${escapeHtml(result.assignment.title)}" broken into ${result.assignment.subtasks.length} steps (${result.assignment.totalEstimatedMinutes}m total). See your answers on the right!`;
+        }
 
         currentSelectedAssignmentId = result.assignment.id;
         currentWalkthroughStepIndex = 0;

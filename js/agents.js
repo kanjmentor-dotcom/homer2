@@ -742,6 +742,51 @@ class ScholarSwarmOrchestrator {
       };
     }
 
+    // 2.5 Geometry / Lines & Angles Heuristic Template (so geometry isn't mislabeled as AP Calculus)
+    if (lower.includes('angle') || lower.includes('geometry') || lower.includes('triangle') || lower.includes('parallel') || lower.includes('polygon')) {
+      return {
+        totalEstimatedMinutes: 55,
+        subtasks: [
+          {
+            id: 'sub-' + Date.now() + '-1',
+            sequenceOrder: 1,
+            title: 'Identify Given Symbols (Parallel Arrows, Tick Marks & Right Angles)',
+            description: 'Mark every 90° right-angle box, parallel line pair (> or >>), and equal-side tick marks (isosceles/equilateral triangles) before calculating.',
+            durationMinutes: 15,
+            cognitiveLoad: 'Medium'
+          },
+          {
+            id: 'sub-' + Date.now() + '-2',
+            sequenceOrder: 2,
+            title: 'Apply Triangle Sum (180°) & Parallel Line Angle Rules',
+            description: 'Use alternate interior (Z-angles), corresponding (F-angles), co-interior (C-angles sum to 180°), and straight-line (180°) relationships step by step.',
+            durationMinutes: 25,
+            cognitiveLoad: 'High'
+          },
+          {
+            id: 'sub-' + Date.now() + '-3',
+            sequenceOrder: 3,
+            title: 'Check Reflex Angles (360° - Interior) & Final Units',
+            description: 'Verify every exterior/reflex arc (angles greater than 180° around a point) and confirm each triangle\'s interior angles sum to 180°.',
+            durationMinutes: 15,
+            cognitiveLoad: 'Low'
+          }
+        ],
+        pitfalls: [
+          {
+            trap: 'Confusing reflex angles (outside arc > 180°) with interior angles',
+            mitigation: 'Look closely at which side of the vertex the arc is drawn on; if it wraps around the outside, subtract the interior angle from 360°.',
+            warningContext: 'Worksheets like Calculating Angles frequently mix interior and reflex angle arcs.'
+          },
+          {
+            trap: 'Missing isosceles triangle tick marks or parallel line arrows',
+            mitigation: 'Equal tick marks mean base angles opposite those sides are equal; arrows mean alternate/corresponding/co-interior rules apply.',
+            warningContext: 'Never assume angles look equal from the drawing ("NOT TO SCALE").'
+          }
+        ]
+      };
+    }
+
     // 3. AP Calculus Heuristic Template
     if (subject === 'math' || lower.includes('calculus') || lower.includes('derivative') || lower.includes('integral') || lower.includes('optimization')) {
       return {
@@ -912,17 +957,17 @@ class ScholarSwarmOrchestrator {
   async callGeminiArchitect(rawInput, apiKey) {
     const hasAttachment = !!(rawInput.attachment && rawInput.attachment.base64 && rawInput.attachment.type);
     const prompt = `You are Task Architect, an expert high-school study copilot in ScholarFlow AI.
-${hasAttachment ? 'The student pasted/uploaded a picture or file of their assignment! Read EVERY visible question, instruction, problem, and guideline in the attached image/file carefully.' : 'Read the student\'s assignment prompt, questions, and guidelines carefully.'}
+${hasAttachment ? 'The student pasted/uploaded a picture or file of their assignment! Carefully inspect EVERY visual detail in the image/file — including diagrams, parallel line arrows, equal-side tick marks, right-angle squares, interior vs. reflex angle arcs, graphs, equations, and every labeled question (e.g., a°, b°, 1., 2., etc.).' : 'Read the student\'s assignment prompt, questions, and guidelines carefully.'}
 
 Your job:
 1. Write a clear, plain-English "walkthroughSummary" (1–2 sentences) explaining what the assignment is asking.
 2. Break the assignment into 3 to 6 step-by-step walkthrough tasks ("subtasks") of 15 to 35 minutes each so the student can walk through it smoothly from start to finish.
-3. In "qaAnswers", efficiently and accurately answer EVERY question, problem, or guideline the student asked or showed in the prompt/file/picture (clear, direct, step-by-step explanations).
+3. In "qaAnswers", solve and accurately answer EVERY single labeled problem, angle, equation, question, or guideline visible in the prompt/file/picture! Show the exact step-by-step rule/work and the final answer clearly for each item.
 4. Identify 2 course-specific pedagogical pitfalls (common mistakes to watch out for, with mitigations).
 
 Assignment Title: "${rawInput.title}"
 Subject: "${rawInput.subject}"
-Student Prompt / Questions / Guidelines: "${rawInput.rawPrompt || 'Analyze the attached file/picture and walk me through everything on it.'}"
+Student Prompt / Questions / Guidelines: "${rawInput.rawPrompt || 'Analyze the attached file/picture carefully and solve/walk me through every single question on it.'}"
 
 Return ONLY a valid JSON object matching this schema:
 {
@@ -973,9 +1018,14 @@ Return ONLY a valid JSON object matching this schema:
       })
     });
 
-    if (!response.ok) throw new Error(`Gemini API call failed with status ${response.status}`);
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      throw new Error(`Gemini API call failed (${response.status}): ${errText.slice(0, 140)}`);
+    }
     const data = await response.json();
-    const parsed = JSON.parse(data.candidates[0].content.parts[0].text);
+    const rawText = data.candidates[0].content.parts[0].text.trim();
+    const cleanJson = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+    const parsed = JSON.parse(cleanJson);
     
     parsed.subtasks = (parsed.subtasks || []).map((s, idx) => ({
       ...s,
