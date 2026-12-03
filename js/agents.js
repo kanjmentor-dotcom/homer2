@@ -285,6 +285,7 @@ class ScholarSwarmOrchestrator {
       const coachResult = await this.runConceptCoach(assignmentData, apiKey);
       assignmentData.flashcards = coachResult.flashcards;
       assignmentData.quizzes = coachResult.quizzes;
+      assignmentData.quizEngineType = coachResult.quizEngineType || 'Fallback: Local';
       
       const t3Latency = Date.now() - t3Start;
       this.telemetry.emit(
@@ -1573,51 +1574,264 @@ Provide a clear, well-structured, concise answer with step-by-step reasoning whe
     };
   }
 
-  async callGeminiCoach(assignmentData, apiKey) {
-    const prompt = `You are Concept Coach, a pedagogical active-recall AI agent for high school AP/Honors students.
-Generate active recall flashcards (testing deep mechanistic explanation, NOT surface definitions) and a diagnostic multiple choice quiz with detailed pedagogical explanations for every option.
+  // =========================================================================
+  // QUIZ VALIDATOR (STRICT 4-OPTION CHALLENGING MCQ QUALITY GATE)
+  // =========================================================================
+  validateQuizzes(rawQuizzes, existingValid = []) {
+    const valid = [...existingValid];
+    const failures = [];
+    const seenQuestions = new Set(valid.map(q => this.normalizeCardText(q.question)));
 
-Assignment: "${assignmentData.title}" (${assignmentData.subject})
-Prompt: "${assignmentData.rawPrompt}"
+    (Array.isArray(rawQuizzes) ? rawQuizzes : []).forEach((q, idx) => {
+      const question = String(q.question || '').trim();
+      const rawOpts = Array.isArray(q.options) ? q.options.map(o => String(o || '').trim()) : [];
+      const correctIndex = Number.isInteger(q.correctIndex) ? q.correctIndex : parseInt(q.correctIndex, 10);
+      const conceptTag = String(q.conceptTag || '').trim();
 
-Return ONLY a JSON object matching this schema:
-{
-  "flashcards": [
-    {
-      "retrievalPrompt": string,
-      "mechanisticExplanation": string
-    }
-  ],
-  "quizzes": [
-    {
-      "question": string,
-      "options": [string, string, string, string],
-      "correctIndex": number, // 0 to 3
-      "feedbackMap": {
-        "0": string,
-        "1": string,
-        "2": string,
-        "3": string
+      if (!question || question.length < 15) {
+        failures.push(`Q#${idx + 1}: question text is empty or too short.`);
+        return;
+      }
+      if (rawOpts.length !== 4 || rawOpts.some(o => !o || o.length < 2)) {
+        failures.push(`Q#${idx + 1}: must have exactly 4 non-empty options.`);
+        return;
+      }
+      const normOpts = new Set(rawOpts.map(o => this.normalizeCardText(o)));
+      if (normOpts.size < 4) {
+        failures.push(`Q#${idx + 1}: contains duplicate answer choices.`);
+        return;
+      }
+      if (isNaN(correctIndex) || correctIndex < 0 || correctIndex > 3) {
+        failures.push(`Q#${idx + 1}: invalid correctIndex (${q.correctIndex}).`);
+        return;
+      }
+      const nq = this.normalizeCardText(question);
+      if (seenQuestions.has(nq)) {
+        failures.push(`Q#${idx + 1}: duplicate question.`);
+        return;
+      }
+
+      // Build complete 4-option feedbackMap from either explanations array or feedbackMap object
+      const feedbackMap = {};
+      for (let i = 0; i < 4; i++) {
+        let fb = '';
+        if (Array.isArray(q.explanations) && q.explanations[i]) {
+          fb = String(q.explanations[i]).trim();
+        } else if (q.feedbackMap && q.feedbackMap[String(i)]) {
+          fb = String(q.feedbackMap[String(i)]).trim();
+        } else if (q.feedbackMap && q.feedbackMap[i]) {
+          fb = String(q.feedbackMap[i]).trim();
+        }
+        if (!fb) {
+          fb = i === correctIndex
+            ? 'Correct! This directly aligns with the prompt concepts and evidence.'
+            : 'Incorrect: This choice represents a common misconception that contradicts the core concept in the assignment prompt.';
+        }
+        feedbackMap[i] = fb;
+      }
+
+      seenQuestions.add(nq);
+      valid.push({
+        id: 'qz-' + Date.now() + '-' + (valid.length + 1),
+        question,
+        options: rawOpts,
+        correctIndex,
+        conceptTag: conceptTag || 'Prompt Concept Check',
+        feedbackMap
+      });
+    });
+
+    return { valid, failures };
+  }
+
+  /**
+   * Generates a challenging, strictly accurate 5-question, 4-choice quiz grounded
+   * directly in the specific assignment's prompt, tasks, and attached file/picture.
+   */
+  async generateAssignmentQuiz(assignment, numQuestions = 5) {
+    const startTime = Date.now();
+    const profile = window.scholarStorage.getProfile();
+    const apiKey = (profile.geminiApiKey || '').trim();
+    const targetCount = parseInt(numQuestions, 10) || 5;
+    const subjectLabel = (SUBJECT_CONFIG[assignment.subject] && SUBJECT_CONFIG[assignment.subject].name) || assignment.subject || 'High School Coursework';
+
+    this.telemetry.emit(
+      'concept_coach',
+      'thinking',
+      `Crafting ${targetCount} challenging 4-option MCQs strictly from assignment prompt "${assignment.title}" (${subjectLabel}).`,
+      `Target: ${targetCount} verified MCQs`,
+      0,
+      apiKey ? 'Engine: Gemini' : 'Fallback: Local'
+    );
+
+    let validated = [];
+    let usedEngine = 'Fallback: Local';
+    let rawResponse = null;
+    let apiError = null;
+
+    if (apiKey) {
+      try {
+        const systemInstruction = `You are an expert AP / Honors ${subjectLabel} teacher and exam writer.
+Create a challenging, rigorously accurate ${targetCount}-question multiple-choice quiz based STRICTLY on the specific assignment prompt, content, subtasks, and any attached image/file provided by the student.
+
+STRICT QUALITY & ACCURACY RULES:
+1. PROMPT GROUNDING: Every single question MUST directly test concepts, historical events/dates, scientific mechanisms, literary passages, or math problems specifically referenced in THIS assignment prompt/file — NEVER generic unrelated filler.
+2. CHALLENGING 4-OPTION DESIGN: Every question MUST have EXACTLY 4 plausible, well-crafted answer choices (options 0, 1, 2, 3) with EXACTLY ONE indisputably correct answer (correctIndex 0-3). Vary correctIndex across 0, 1, 2, and 3 across the quiz (never put all correct answers in the same letter slot). Make the 3 distractors realistic AP-level misconceptions (similar length and academic tone — never silly or obviously wrong throwaways).
+3. VERIFY ACCURACY: Double-check every mathematical calculation, historical year/amendment/person, biological pathway, and literary detail so that correctIndex points to the 100% factually correct option.
+4. EXPLANATIONS: Provide 4 clear explanations (explanations[0..3], matching options[0..3]) explaining why the correct choice is right and why each distractor is wrong.
+5. VARY COGNITIVE CHALLENGE: Mix conceptual analysis, cause-and-effect, application/calculation, and misconception-trapping questions.`;
+
+        const responseSchema = {
+          type: 'OBJECT',
+          properties: {
+            quizzes: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  question: { type: 'STRING' },
+                  conceptTag: { type: 'STRING' },
+                  options: {
+                    type: 'ARRAY',
+                    items: { type: 'STRING' }
+                  },
+                  correctIndex: { type: 'INTEGER' },
+                  explanations: {
+                    type: 'ARRAY',
+                    items: { type: 'STRING' }
+                  }
+                },
+                required: ['question', 'conceptTag', 'options', 'correctIndex', 'explanations']
+              }
+            }
+          },
+          required: ['quizzes']
+        };
+
+        const stepsContext = (assignment.subtasks || [])
+          .map((s, i) => `Step ${i + 1}: ${s.title} — ${s.description}`)
+          .join('\n');
+        const qaContext = (assignment.qaAnswers || [])
+          .slice(0, 6)
+          .map(qa => `Q: ${qa.question}\nA: ${qa.answer}`)
+          .join('\n');
+
+        const attachmentText = (assignment.attachment && assignment.attachment.textSnippet)
+          ? `\nAttached File Content (${assignment.attachment.name || 'Document'}):\n${assignment.attachment.textSnippet.slice(0, 4000)}`
+          : '';
+
+        const userPrompt = `Generate exactly ${targetCount} challenging, accurate 4-option multiple-choice questions strictly based on this assignment:
+
+Assignment Title: "${assignment.title}"
+Subject: ${subjectLabel}
+Exact Assignment Prompt / Instructions:
+"""
+${assignment.rawPrompt || assignment.title}
+"""${attachmentText}
+${stepsContext ? `\nKey Assignment Tasks:\n${stepsContext}` : ''}
+${qaContext ? `\nKey Concepts / Solutions Covered:\n${qaContext}` : ''}
+
+Ensure every question has exactly 4 distinct plausible choices, a verified correctIndex (0-3) varied across questions, and 4 specific explanations.`;
+
+        const parts = [{ text: userPrompt }];
+        if (assignment.attachment && assignment.attachment.isImage && assignment.attachment.previewUrl) {
+          const commaIdx = assignment.attachment.previewUrl.indexOf(',');
+          if (commaIdx > -1) {
+            const meta = assignment.attachment.previewUrl.slice(0, commaIdx);
+            const mimeMatch = meta.match(/data:([^;]+);base64/);
+            parts.push({
+              inlineData: {
+                mimeType: mimeMatch ? mimeMatch[1] : 'image/jpeg',
+                data: assignment.attachment.previewUrl.slice(commaIdx + 1)
+              }
+            });
+          }
+        }
+
+        const res1 = await this.callGeminiSmart(apiKey, parts, {
+          json: true,
+          systemInstruction,
+          responseSchema,
+          maxOutputTokens: 8192,
+          temperature: 0.3
+        });
+
+        const parsed1 = JSON.parse(res1.text.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim());
+        rawResponse = parsed1;
+        let check = this.validateQuizzes(parsed1.quizzes || []);
+
+        // Single retry if fewer than targetCount valid 4-option questions passed
+        if (check.valid.length < targetCount) {
+          const needed = targetCount - check.valid.length;
+          const retryPrompt = `Generate ${needed} additional challenging, accurate 4-option MCQs for "${assignment.title}" (${subjectLabel}) based strictly on the prompt: "${assignment.rawPrompt || assignment.title}".
+Previous validation failures: ${check.failures.join('; ') || 'Not enough valid 4-choice questions returned'}.
+Do NOT repeat these existing questions: ${check.valid.map(q => q.question).join(' | ')}.`;
+          try {
+            const res2 = await this.callGeminiSmart(apiKey, [{ text: retryPrompt }], {
+              json: true,
+              systemInstruction,
+              responseSchema,
+              maxOutputTokens: 8192,
+              temperature: 0.3
+            });
+            const parsed2 = JSON.parse(res2.text.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim());
+            check = this.validateQuizzes(parsed2.quizzes || [], check.valid);
+          } catch (_) { /* keep valid questions from attempt 1 */ }
+        }
+
+        if (check.valid.length > 0) {
+          validated = check.valid.slice(0, targetCount);
+          usedEngine = `Engine: Gemini (${res1.modelName})`;
+        }
+      } catch (err) {
+        apiError = err.message || String(err);
+        console.warn('Gemini quiz generator failed, falling back to heuristic quiz:', err);
       }
     }
-  ]
-}`;
 
-    const { text: rawCoachText } = await this.callGeminiSmart(apiKey, [{ text: prompt }], { json: true, maxOutputTokens: 4096 });
-    const parsed = JSON.parse(rawCoachText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim());
+    if (validated.length === 0) {
+      const h = this.heuristicCoach(assignment);
+      validated = this.validateQuizzes(h.quizzes || []).valid;
+      usedEngine = 'Fallback: Local';
+    }
 
-    parsed.flashcards = parsed.flashcards.map((f, i) => ({
-      ...f,
-      id: 'fc-' + Date.now() + '-' + (i + 1),
-      masteryLevel: 0
-    }));
+    // Persist generated quiz onto the assignment in localStorage
+    if (assignment.id && window.scholarStorage && window.scholarStorage.updateAssignment) {
+      window.scholarStorage.updateAssignment(assignment.id, (a) => ({
+        ...a,
+        quizzes: validated,
+        quizEngineType: usedEngine
+      }));
+    }
 
-    parsed.quizzes = parsed.quizzes.map((q, i) => ({
-      ...q,
-      id: 'qz-' + Date.now() + '-' + (i + 1)
-    }));
+    const latencyMs = Date.now() - startTime;
+    this.telemetry.emit(
+      'concept_coach',
+      'completed',
+      `Generated ${validated.length} verified 4-choice challenging MCQs grounded in "${assignment.title}" via ${usedEngine}.`,
+      `Quiz Ready: ${validated.length} questions`,
+      latencyMs,
+      usedEngine
+    );
 
-    return parsed;
+    return {
+      quizzes: validated,
+      engineType: usedEngine,
+      apiError,
+      rawResponse
+    };
+  }
+
+  async callGeminiCoach(assignmentData, apiKey) {
+    // Use the strict, validated 4-option prompt-grounded quiz generator + concise flashcards
+    const quizResult = await this.generateAssignmentQuiz(assignmentData, 5);
+    const fallbackCards = this.heuristicCoach(assignmentData).flashcards || [];
+
+    return {
+      flashcards: fallbackCards,
+      quizzes: quizResult.quizzes,
+      quizEngineType: quizResult.engineType
+    };
   }
 
   // =========================================================================

@@ -1109,7 +1109,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       card.querySelector('.btn-select-for-study').addEventListener('click', () => {
         currentSelectedAssignmentId = asg.id;
-        currentQuizIndex = 0;
+        resetQuizSessionState();
         switchView('quizzes');
       });
 
@@ -1842,84 +1842,255 @@ document.addEventListener('DOMContentLoaded', () => {
   if (selectStudyHallAsg) {
     selectStudyHallAsg.addEventListener('change', (e) => {
       currentSelectedAssignmentId = e.target.value;
-      currentQuizIndex = 0;
+      resetQuizSessionState();
       renderQuiz();
     });
   }
 
-  // Diagnostic Mastery Quiz
+  // Diagnostic Mastery Quiz (Prompt-Grounded, Challenging 4-Option MCQs)
   const quizQuestionText = document.getElementById('quiz-question-text');
   const quizQuestionCounter = document.getElementById('quiz-question-counter');
+  const quizConceptTag = document.getElementById('quiz-concept-tag');
+  const quizScoreBadge = document.getElementById('quiz-score-badge');
+  const quizProgressBar = document.getElementById('quiz-progress-bar');
+  const quizPromptPreview = document.getElementById('quiz-prompt-preview');
+  const quizEngineBadge = document.getElementById('quiz-engine-badge');
+  const quizQuestionStage = document.getElementById('quiz-question-stage');
+  const quizResultsCard = document.getElementById('quiz-results-card');
+  const quizResultsSummary = document.getElementById('quiz-results-summary');
   const quizOptionsContainer = document.getElementById('quiz-options-container');
   const quizFeedbackBox = document.getElementById('quiz-feedback-box');
+  const btnQuizNext = document.getElementById('btn-quiz-next');
+  const btnQuizNextLabel = document.getElementById('btn-quiz-next-label');
+  const btnQuizRetake = document.getElementById('btn-quiz-retake');
+  const btnQuizFresh = document.getElementById('btn-quiz-fresh');
+  const btnGenerateQuiz = document.getElementById('btn-generate-quiz');
+
+  let quizScore = 0;
+  let quizAnsweredCount = 0;
+  let quizCurrentAnswered = false;
+  let quizFinished = false;
+
+  function resetQuizSessionState() {
+    currentQuizIndex = 0;
+    quizScore = 0;
+    quizAnsweredCount = 0;
+    quizCurrentAnswered = false;
+    quizFinished = false;
+  }
+
+  function getActiveQuizAssignment() {
+    const assignments = window.scholarStorage.getAssignments();
+    if (assignments.length === 0) return null;
+    return assignments.find(a => a.id === currentSelectedAssignmentId) || assignments[0];
+  }
 
   function getActiveQuizzes() {
-    const assignments = window.scholarStorage.getAssignments();
-    if (assignments.length === 0) return [];
-    const asg = assignments.find(a => a.id === currentSelectedAssignmentId) || assignments[0];
-    return asg.quizzes || [];
+    const asg = getActiveQuizAssignment();
+    return asg ? (asg.quizzes || []) : [];
+  }
+
+  async function triggerSmartQuizGeneration() {
+    const asg = getActiveQuizAssignment();
+    if (!asg) {
+      showToast('Create or select an assignment first to generate a quiz.', 'error');
+      return;
+    }
+
+    if (btnGenerateQuiz) {
+      btnGenerateQuiz.disabled = true;
+      btnGenerateQuiz.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>Crafting 5 Challenging Qs...</span>`;
+      lucide.createIcons();
+    }
+    if (btnQuizFresh) btnQuizFresh.disabled = true;
+
+    try {
+      const result = await window.scholarSwarm.generateAssignmentQuiz(asg, 5);
+      window.__lastQuizResponse = result.rawResponse || { quizzes: result.quizzes };
+      resetQuizSessionState();
+      renderQuiz();
+
+      const isGemini = (result.engineType || '').includes('Gemini');
+      updateEngineHeaderBadge(isGemini, isGemini ? 'Engine: Gemini' : 'Fallback: Local');
+      if (isGemini) {
+        showToast(`Generated ${result.quizzes.length} challenging prompt-grounded quiz questions via Gemini!`, 'success');
+      } else {
+        showToast(`Using local quiz fallback (${result.apiError || 'add Gemini key in Settings for live AI quizzes'}).`, 'warning');
+      }
+    } catch (err) {
+      showToast(err.message || 'Could not generate quiz right now.', 'error');
+    } finally {
+      if (btnGenerateQuiz) {
+        btnGenerateQuiz.disabled = false;
+        btnGenerateQuiz.innerHTML = `<i data-lucide="sparkles" class="w-3.5 h-3.5"></i><span>Generate Smart Quiz (5 Qs)</span>`;
+        lucide.createIcons();
+      }
+      if (btnQuizFresh) btnQuizFresh.disabled = false;
+    }
+  }
+
+  if (btnGenerateQuiz) btnGenerateQuiz.addEventListener('click', triggerSmartQuizGeneration);
+  if (btnQuizFresh) btnQuizFresh.addEventListener('click', triggerSmartQuizGeneration);
+
+  if (btnQuizRetake) {
+    btnQuizRetake.addEventListener('click', () => {
+      resetQuizSessionState();
+      renderQuiz();
+    });
+  }
+
+  if (btnQuizNext) {
+    btnQuizNext.addEventListener('click', () => {
+      const quizzes = getActiveQuizzes();
+      if (currentQuizIndex + 1 >= quizzes.length) {
+        quizFinished = true;
+      } else {
+        currentQuizIndex++;
+        quizCurrentAnswered = false;
+      }
+      renderQuiz();
+    });
   }
 
   function renderQuiz() {
+    const asg = getActiveQuizAssignment();
     const quizzes = getActiveQuizzes();
+
+    if (quizPromptPreview) {
+      quizPromptPreview.textContent = asg
+        ? (asg.rawPrompt || asg.title)
+        : 'Select an assignment above to quiz yourself on its prompt.';
+    }
+    if (quizEngineBadge) {
+      const eng = (asg && asg.quizEngineType) || 'Preset / Ready';
+      const isGemini = eng.includes('Gemini');
+      quizEngineBadge.textContent = isGemini ? eng : (quizzes.length >= 3 ? eng : 'Click Generate Smart Quiz');
+      quizEngineBadge.className = isGemini
+        ? 'text-[10px] font-mono px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 shrink-0 font-semibold'
+        : 'text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100 shrink-0';
+    }
+
     if (quizFeedbackBox) {
       quizFeedbackBox.classList.add('hidden');
       quizFeedbackBox.innerHTML = '';
     }
+    if (btnQuizNext) btnQuizNext.classList.add('hidden');
 
     if (quizzes.length === 0) {
-      if (quizQuestionText) quizQuestionText.textContent = 'No diagnostic quizzes generated for this assignment yet.';
+      if (quizQuestionStage) quizQuestionStage.classList.remove('hidden');
+      if (quizResultsCard) quizResultsCard.classList.add('hidden');
+      if (quizQuestionText) quizQuestionText.textContent = 'No quiz questions generated yet. Click "Generate Smart Quiz (5 Qs)" above to build a challenging quiz from this assignment prompt!';
       if (quizQuestionCounter) quizQuestionCounter.textContent = 'Question 0 of 0';
+      if (quizScoreBadge) quizScoreBadge.textContent = 'Score: 0 / 0';
+      if (quizProgressBar) quizProgressBar.style.width = '0%';
       if (quizOptionsContainer) quizOptionsContainer.innerHTML = '';
       return;
     }
 
+    if (quizScoreBadge) quizScoreBadge.textContent = `Score: ${quizScore} / ${quizAnsweredCount}`;
+
+    if (quizFinished) {
+      if (quizQuestionStage) quizQuestionStage.classList.add('hidden');
+      if (quizResultsCard) quizResultsCard.classList.remove('hidden');
+      const pct = Math.round((quizScore / quizzes.length) * 100);
+      if (quizResultsSummary) {
+        quizResultsSummary.textContent = `You scored ${quizScore} out of ${quizzes.length} (${pct}%) on "${asg ? asg.title : 'this assignment'}".`;
+      }
+      if (quizQuestionCounter) quizQuestionCounter.textContent = `Finished (${quizzes.length}/${quizzes.length})`;
+      if (quizProgressBar) quizProgressBar.style.width = '100%';
+      lucide.createIcons();
+      return;
+    }
+
+    if (quizQuestionStage) quizQuestionStage.classList.remove('hidden');
+    if (quizResultsCard) quizResultsCard.classList.add('hidden');
+
     if (currentQuizIndex >= quizzes.length) currentQuizIndex = 0;
     const q = quizzes[currentQuizIndex];
+    quizCurrentAnswered = false;
 
+    if (quizConceptTag) quizConceptTag.textContent = q.conceptTag || 'Prompt Concept Check';
     if (quizQuestionCounter) quizQuestionCounter.textContent = `Question ${currentQuizIndex + 1} of ${quizzes.length}`;
+    if (quizProgressBar) quizProgressBar.style.width = `${Math.round(((currentQuizIndex + 1) / quizzes.length) * 100)}%`;
     if (quizQuestionText) quizQuestionText.textContent = q.question;
     if (!quizOptionsContainer) return;
     quizOptionsContainer.innerHTML = '';
 
-    q.options.forEach((opt, idx) => {
+    (q.options || []).slice(0, 4).forEach((opt, idx) => {
       const btn = document.createElement('button');
-      btn.className = 'w-full text-left p-3.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-xs text-[#172033] font-medium transition flex items-start space-x-2.5 shadow-xs';
+      btn.type = 'button';
+      btn.setAttribute('data-opt-idx', String(idx));
+      btn.className = 'quiz-opt-btn w-full text-left p-3.5 rounded-xl bg-white hover:bg-indigo-50/40 border border-slate-200 hover:border-indigo-300 text-xs text-[#172033] font-medium transition flex items-start space-x-2.5 shadow-xs';
       btn.innerHTML = `
-        <span class="w-5 h-5 rounded bg-slate-100 font-bold text-slate-700 flex items-center justify-center shrink-0 text-[11px] border border-slate-200">${String.fromCharCode(65 + idx)}</span>
-        <span class="flex-1 leading-relaxed">${escapeHtml(opt)}</span>
+        <span class="opt-letter w-6 h-6 rounded-lg bg-slate-100 font-bold text-slate-700 flex items-center justify-center shrink-0 text-[11px] border border-slate-200">${String.fromCharCode(65 + idx)}</span>
+        <span class="flex-1 leading-relaxed pt-0.5">${escapeHtml(opt)}</span>
       `;
 
       btn.addEventListener('click', () => {
-        handleQuizAnswer(q, idx, btn);
+        if (quizCurrentAnswered) return;
+        handleQuizAnswer(q, idx, btn, quizzes.length);
       });
 
       quizOptionsContainer.appendChild(btn);
     });
   }
 
-  function handleQuizAnswer(q, selectedIdx, btn) {
+  function handleQuizAnswer(q, selectedIdx, btn, totalQuestions) {
+    quizCurrentAnswered = true;
+    quizAnsweredCount++;
     const isCorrect = selectedIdx === q.correctIndex;
-    const feedback = q.feedbackMap && q.feedbackMap[selectedIdx]
-      ? q.feedbackMap[selectedIdx]
-      : isCorrect ? 'Correct! Robust pedagogical retrieval.' : 'Incorrect option.';
+    if (isCorrect) quizScore++;
 
-    if (!quizFeedbackBox) return;
-    quizFeedbackBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-900', 'bg-rose-50', 'border-rose-200', 'text-rose-900');
+    if (quizScoreBadge) quizScoreBadge.textContent = `Score: ${quizScore} / ${quizAnsweredCount}`;
 
-    if (isCorrect) {
-      quizFeedbackBox.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-900');
-      btn.classList.add('border-emerald-500', 'bg-emerald-50/50');
-      window.scholarAudio.playTaskComplete();
-    } else {
-      quizFeedbackBox.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-900');
-      btn.classList.add('border-rose-400', 'bg-rose-50/50');
+    // Lock all 4 buttons and highlight chosen + true correct answer
+    if (quizOptionsContainer) {
+      quizOptionsContainer.querySelectorAll('.quiz-opt-btn').forEach(b => {
+        b.disabled = true;
+        b.classList.remove('hover:bg-indigo-50/40', 'hover:border-indigo-300');
+        const idx = parseInt(b.getAttribute('data-opt-idx'), 10);
+        if (idx === q.correctIndex) {
+          b.classList.add('border-emerald-500', 'bg-emerald-50/80', 'ring-1', 'ring-emerald-400');
+          const letter = b.querySelector('.opt-letter');
+          if (letter) letter.className = 'opt-letter w-6 h-6 rounded-lg bg-emerald-600 font-bold text-white flex items-center justify-center shrink-0 text-[11px]';
+        } else if (idx === selectedIdx && !isCorrect) {
+          b.classList.add('border-rose-400', 'bg-rose-50/80');
+          const letter = b.querySelector('.opt-letter');
+          if (letter) letter.className = 'opt-letter w-6 h-6 rounded-lg bg-rose-600 font-bold text-white flex items-center justify-center shrink-0 text-[11px]';
+        } else {
+          b.classList.add('opacity-60');
+        }
+      });
     }
 
-    quizFeedbackBox.innerHTML = `
-      <div class="font-bold mb-1 text-xs">${isCorrect ? '✓ Correct Diagnostic Retrieval' : '⚠️ Pedagogical Misconception Identified'}</div>
-      <div class="text-[11px] leading-relaxed">${escapeHtml(feedback)}</div>
-    `;
+    const chosenFeedback = (q.feedbackMap && (q.feedbackMap[selectedIdx] || q.feedbackMap[String(selectedIdx)]))
+      || (isCorrect ? 'Correct! Strong understanding of this prompt concept.' : 'Incorrect option.');
+    const correctFeedback = (q.feedbackMap && (q.feedbackMap[q.correctIndex] || q.feedbackMap[String(q.correctIndex)])) || '';
+    const correctLetter = String.fromCharCode(65 + q.correctIndex);
+
+    if (quizFeedbackBox) {
+      quizFeedbackBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-900', 'bg-rose-50', 'border-rose-200', 'text-rose-900');
+      if (isCorrect) {
+        quizFeedbackBox.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-900');
+        window.scholarAudio.playTaskComplete();
+      } else {
+        quizFeedbackBox.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-900');
+      }
+
+      quizFeedbackBox.innerHTML = `
+        <div class="font-bold mb-1 text-xs">${isCorrect ? '✓ Correct!' : `✖ Not quite — Correct Answer is ${correctLetter}`}</div>
+        <div class="text-[11px] leading-relaxed">${escapeHtml(chosenFeedback)}</div>
+        ${!isCorrect && correctFeedback ? `<div class="mt-2 pt-2 border-t border-rose-200 text-[11px] text-emerald-900"><strong>Why ${correctLetter} is correct:</strong> ${escapeHtml(correctFeedback)}</div>` : ''}
+      `;
+    }
+
+    if (btnQuizNext) {
+      btnQuizNext.classList.remove('hidden');
+      if (btnQuizNextLabel) {
+        btnQuizNextLabel.textContent = currentQuizIndex + 1 >= totalQuestions ? 'See Final Score' : 'Next Question';
+      }
+      lucide.createIcons();
+    }
   }
 
   // Socratic Unstuck Assistant Chat
