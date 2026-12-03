@@ -1,3 +1,4 @@
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $port = 8080
 $prefix = "http://localhost:$port/"
 $root = if ($PSScriptRoot) { $PSScriptRoot } else { "C:\Users\Anand private\homer2" }
@@ -178,10 +179,15 @@ function Invoke-GeminiFlashcards($apiKey, $systemPrompt, $userPrompt) {
 
 try {
     while ($listener.IsListening) {
-        $context = $listener.GetContext()
-        $request = $context.Request
-        $response = $context.Response
+        try {
+            $context = $listener.GetContext()
+            $request = $context.Request
+            $response = $context.Response
+        } catch {
+            continue
+        }
 
+        try {
         $localPath = $request.Url.LocalPath
 
         # API Route: POST /api/flashcards
@@ -294,7 +300,11 @@ try {
             $msg = [System.Text.Encoding]::UTF8.GetBytes("404 Not Found")
             $response.OutputStream.Write($msg, 0, $msg.Length)
         }
-        $response.Close()
+        } catch {
+            # Ignore client disconnect / broken pipe exceptions so server stays alive
+        } finally {
+            try { $response.Close() } catch {}
+        }
     }
 } finally {
     $listener.Stop()
