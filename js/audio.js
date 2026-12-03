@@ -69,24 +69,91 @@ class ScholarAudioEngine {
     this.isPinkNoisePlaying = true;
   }
 
-  stopPinkNoise() {
-    if (!this.isPinkNoisePlaying || !this.pinkNoiseGain) return;
-    const now = this.ctx.currentTime;
-    this.pinkNoiseGain.gain.setValueAtTime(this.pinkNoiseGain.gain.value, now);
-    this.pinkNoiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
+  stopPinkNoise(immediate = false) {
+    if (!this.isPinkNoisePlaying && !this.pinkNoiseNode) return;
+    this.isPinkNoisePlaying = false;
 
-    setTimeout(() => {
-      try {
-        if (this.pinkNoiseNode) {
-          this.pinkNoiseNode.stop();
-          this.pinkNoiseNode.disconnect();
-          this.pinkNoiseNode = null;
-        }
-      } catch (e) {
-        // Safe discard
+    const node = this.pinkNoiseNode;
+    const gain = this.pinkNoiseGain;
+    this.pinkNoiseNode = null;
+    this.pinkNoiseGain = null;
+
+    if (!node || !gain || !this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    try {
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
+
+      if (immediate) {
+        // Clickless instant cut (~25ms) so timer completion chime completely overrules pink noise
+        gain.gain.linearRampToValueAtTime(0.0001, now + 0.025);
+        node.stop(now + 0.03);
+        setTimeout(() => {
+          try { node.disconnect(); gain.disconnect(); } catch (_) {}
+        }, 60);
+      } else {
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+        node.stop(now + 0.65);
+        setTimeout(() => {
+          try { node.disconnect(); gain.disconnect(); } catch (_) {}
+        }, 700);
       }
-      this.isPinkNoisePlaying = false;
-    }, 850);
+    } catch (e) {
+      try { node.stop(); node.disconnect(); } catch (_) {}
+    }
+  }
+
+  /**
+   * Immediately cuts any playing pink noise and plays an unmistakable resonant completion chime.
+   */
+  playTimerEndChime(mode = 'focus') {
+    this.initContext();
+    // Overrule pink noise immediately
+    this.stopPinkNoise(true);
+
+    const now = this.ctx.currentTime + 0.03;
+    const strikes = mode === 'focus'
+      ? [
+          { freq: 587.33, delay: 0.00, dur: 1.6, vol: 0.35 }, // D5
+          { freq: 783.99, delay: 0.22, dur: 1.8, vol: 0.35 }, // G5
+          { freq: 1046.50, delay: 0.44, dur: 2.6, vol: 0.40 } // C6
+        ]
+      : [
+          { freq: 523.25, delay: 0.00, dur: 1.5, vol: 0.32 }, // C5
+          { freq: 659.25, delay: 0.24, dur: 2.2, vol: 0.35 }  // E5
+        ];
+
+    strikes.forEach(({ freq, delay, dur, vol }) => {
+      const start = now + delay;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+
+      const overtone = this.ctx.createOscillator();
+      const overtoneGain = this.ctx.createGain();
+      overtone.type = 'sine';
+      overtone.frequency.setValueAtTime(freq * 2.0, start);
+
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(vol, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+      overtoneGain.gain.setValueAtTime(0.0001, start);
+      overtoneGain.gain.linearRampToValueAtTime(vol * 0.28, start + 0.012);
+      overtoneGain.gain.exponentialRampToValueAtTime(0.0001, start + dur * 0.5);
+
+      osc.connect(gain);
+      overtone.connect(overtoneGain);
+      gain.connect(this.ctx.destination);
+      overtoneGain.connect(this.ctx.destination);
+
+      osc.start(start);
+      overtone.start(start);
+      osc.stop(start + dur + 0.05);
+      overtone.stop(start + dur + 0.05);
+    });
   }
 
   setPinkNoiseVolume(volume) {

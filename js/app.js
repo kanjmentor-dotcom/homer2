@@ -2039,36 +2039,68 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnModeFocus) btnModeFocus.addEventListener('click', () => setPomodoroMode('focus'));
   if (btnModeBreak) btnModeBreak.addEventListener('click', () => setPomodoroMode('break'));
 
-  function startPomodoro() {
+  function syncPinkNoiseUI(isPlaying) {
+    if (noiseLabel) noiseLabel.textContent = isPlaying ? 'Stop Pink Noise' : 'Play Pink Noise';
+    if (soundIndicator) {
+      if (isPlaying) {
+        soundIndicator.classList.remove('hidden');
+        soundIndicator.classList.add('flex');
+      } else {
+        soundIndicator.classList.add('hidden');
+        soundIndicator.classList.remove('flex');
+      }
+    }
+  }
+
+  function startPomodoro(silentStart = false) {
     if (isPomodoroRunning) return;
+    // Ensure AudioContext is unlocked on user click so completion chime always plays
+    if (window.scholarAudio && window.scholarAudio.initContext) {
+      window.scholarAudio.initContext();
+    }
+    if (pomodoroTimeLeft <= 0) {
+      pomodoroTimeLeft = pomodoroMode === 'focus' ? 25 * 60 : 5 * 60;
+      updatePomodoroDisplay();
+    }
+
     isPomodoroRunning = true;
     if (pomodoroBtnLabel) {
       pomodoroBtnLabel.textContent = pomodoroMode === 'focus' ? 'Pause Focus Sprint' : 'Pause Break';
     }
-    
-    if (pomodoroMode === 'focus') {
-      window.scholarAudio.playBell(528, 2.0);
-    } else {
-      window.scholarAudio.playBreakBell();
+
+    if (!silentStart) {
+      if (pomodoroMode === 'focus') {
+        window.scholarAudio.playBell(528, 1.5);
+      } else {
+        window.scholarAudio.playBreakBell();
+      }
     }
 
     pomodoroInterval = setInterval(() => {
-      if (pomodoroTimeLeft > 0) {
-        pomodoroTimeLeft--;
-        updatePomodoroDisplay();
-      } else {
+      pomodoroTimeLeft = Math.max(0, pomodoroTimeLeft - 1);
+      updatePomodoroDisplay();
+
+      if (pomodoroTimeLeft <= 0) {
         clearInterval(pomodoroInterval);
         isPomodoroRunning = false;
-        
-        if (pomodoroMode === 'focus') {
-          window.scholarAudio.playBell(660, 3.5);
-          alert('🎉 Focus Sprint Complete! Taking a 5-minute break to restore attention.');
+
+        // Immediately stop pink noise if playing and overrule with the completion chime
+        if (window.scholarAudio.isPinkNoisePlaying) {
+          window.scholarAudio.stopPinkNoise(true);
+        }
+        syncPinkNoiseUI(false);
+
+        const finishedMode = pomodoroMode;
+        window.scholarAudio.playTimerEndChime(finishedMode);
+
+        if (finishedMode === 'focus') {
+          showToast('Focus Sprint complete! Pink noise stopped — time for a 5-minute break.', 'success');
           setPomodoroMode('break');
-          startPomodoro();
+          if (pomodoroBtnLabel) pomodoroBtnLabel.textContent = 'Start Break';
         } else {
-          window.scholarAudio.playBreakBell();
-          alert('⏰ Break concluded! Ready to begin the next scheduled micro-task.');
+          showToast('Break complete! Ready for your next focus sprint.', 'success');
           setPomodoroMode('focus');
+          if (pomodoroBtnLabel) pomodoroBtnLabel.textContent = 'Start Focus Sprint';
         }
       }
     }, 1000);
@@ -2103,16 +2135,12 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnToggleNoise) {
     btnToggleNoise.addEventListener('click', () => {
       if (window.scholarAudio.isPinkNoisePlaying) {
-        window.scholarAudio.stopPinkNoise();
-        noiseLabel.textContent = 'Play Pink Noise';
-        soundIndicator.classList.add('hidden');
-        soundIndicator.classList.remove('flex');
+        window.scholarAudio.stopPinkNoise(false);
+        syncPinkNoiseUI(false);
       } else {
         const vol = parseFloat(noiseVolSlider.value);
         window.scholarAudio.startPinkNoise(vol);
-        noiseLabel.textContent = 'Stop Pink Noise';
-        soundIndicator.classList.remove('hidden');
-        soundIndicator.classList.add('flex');
+        syncPinkNoiseUI(true);
       }
     });
   }
