@@ -77,7 +77,8 @@ document.addEventListener('DOMContentLoaded', () => {
     assignments: 'Homework Breakdown',
     planner: 'Study Planner & Bedtime Defense',
     quizzes: 'Practice Quizzes & Socratic Tutor',
-    progress: 'My Progress & Focus Timer',
+    pomodoro: 'Pomodoro Focus Timer & Pink Noise',
+    progress: 'My Progress & Tonight\'s Tasks',
     swarm: 'Swarm Monitor & Telemetry'
   };
 
@@ -120,6 +121,7 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (viewName === 'assignments') renderAssignmentsView();
     else if (viewName === 'planner') renderPlannerView();
     else if (viewName === 'quizzes') renderQuizzesView();
+    else if (viewName === 'pomodoro') updatePomodoroDisplay();
     else if (viewName === 'progress') renderProgressView();
     else if (viewName === 'swarm') renderSwarmView();
 
@@ -149,9 +151,29 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================================
   // GAMIFICATION & HEADER SYNC
   // =========================================================================
+  function getProfileInitials(name) {
+    const parts = String(name || 'MA').trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return 'MA';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
   function syncGamification() {
     const profile = window.scholarStorage.getProfile();
     const assignments = window.scholarStorage.getAssignments();
+
+    // Sync student profile name, initials & grade across sidebar and dashboard
+    const displayName = (profile.name || 'Milan Arun').trim();
+    const displayGrade = (profile.grade || 'Junior • 6 AP/Honors').trim();
+    const firstName = displayName.split(/\s+/)[0] || displayName;
+    const sidebarProfileName = document.getElementById('sidebar-profile-name');
+    const sidebarProfileGrade = document.getElementById('sidebar-profile-grade');
+    const sidebarProfileInitials = document.getElementById('sidebar-profile-initials');
+    const dashProfileName = document.getElementById('dash-profile-name');
+    if (sidebarProfileName) sidebarProfileName.textContent = displayName;
+    if (sidebarProfileGrade) sidebarProfileGrade.textContent = displayGrade;
+    if (sidebarProfileInitials) sidebarProfileInitials.textContent = getProfileInitials(displayName);
+    if (dashProfileName) dashProfileName.textContent = firstName;
 
     const streakText = `${profile.streakDays}-Day Streak`;
     if (sidebarStreak) sidebarStreak.textContent = streakText;
@@ -2220,7 +2242,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function bindStartFocusButtons(container) {
     container.querySelectorAll('.btn-start-focus-task').forEach(btn => {
       btn.addEventListener('click', () => {
-        switchView('progress');
+        switchView('pomodoro');
         resetPomodoro();
         startPomodoro();
       });
@@ -2230,6 +2252,40 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================================
   // MODALS & CONFIGURATION MANAGEMENT
   // =========================================================================
+  const modalProfile = document.getElementById('modal-profile');
+  const btnOpenProfile = document.getElementById('btn-open-profile');
+  const formEditProfile = document.getElementById('form-edit-profile');
+  const settingProfileName = document.getElementById('setting-profile-name');
+  const settingProfileGrade = document.getElementById('setting-profile-grade');
+
+  if (btnOpenProfile && modalProfile) {
+    btnOpenProfile.addEventListener('click', () => {
+      const profile = window.scholarStorage.getProfile();
+      if (settingProfileName) settingProfileName.value = profile.name || 'Milan Arun';
+      if (settingProfileGrade) settingProfileGrade.value = profile.grade || 'Junior • 6 AP/Honors';
+      modalProfile.classList.remove('hidden');
+      modalProfile.classList.add('flex');
+      if (settingProfileName) settingProfileName.focus();
+    });
+  }
+
+  if (formEditProfile && modalProfile) {
+    formEditProfile.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const newName = settingProfileName ? settingProfileName.value.trim() : '';
+      const newGrade = settingProfileGrade ? settingProfileGrade.value.trim() : '';
+      if (!newName) return;
+      window.scholarStorage.updateProfile({
+        name: newName,
+        grade: newGrade || 'High School Student'
+      });
+      modalProfile.classList.add('hidden');
+      modalProfile.classList.remove('flex');
+      syncGamification();
+      showToast(`Profile updated to ${newName}`, 'success');
+    });
+  }
+
   const modalSchedule = document.getElementById('modal-schedule');
   const modalSettings = document.getElementById('modal-settings');
   const btnOpenSchedule = document.getElementById('btn-open-schedule');

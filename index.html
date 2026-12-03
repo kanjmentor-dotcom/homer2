@@ -87,25 +87,28 @@
       </div>
     </div>
 
-    <!-- Student Profile Badge in Sidebar -->
-    <div class="px-5 py-3.5 border-b border-slate-800 bg-[#1E293B]/60 flex items-center justify-between">
-      <div class="flex items-center space-x-2.5 min-w-0">
-        <div class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
-          AR
+    <!-- Student Profile Badge in Sidebar (Clickable to Edit Profile) -->
+    <div class="px-5 py-3.5 border-b border-slate-800 bg-[#1E293B]/60 flex items-center justify-between gap-2">
+      <button id="btn-open-profile" type="button" class="flex items-center space-x-2.5 min-w-0 text-left group flex-1 rounded-lg p-1 -ml-1 hover:bg-slate-800/70 transition" title="Edit Profile">
+        <div id="sidebar-profile-initials" class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
+          MA
         </div>
-        <div class="min-w-0">
-          <div class="text-xs font-bold text-white truncate">Alex Rivera</div>
-          <div class="text-[10px] text-slate-400 truncate">Junior • 6 AP/Honors</div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center space-x-1">
+            <span id="sidebar-profile-name" class="text-xs font-bold text-white truncate">Milan Arun</span>
+            <i data-lucide="pencil" class="w-3 h-3 text-slate-400 group-hover:text-indigo-300 shrink-0 transition"></i>
+          </div>
+          <div id="sidebar-profile-grade" class="text-[10px] text-slate-400 truncate">Junior • 6 AP/Honors</div>
         </div>
-      </div>
-      <div class="flex items-center space-x-1">
+      </button>
+      <div class="flex items-center space-x-1 shrink-0">
         <button id="btn-open-settings" class="p-1.5 rounded-lg text-slate-400 hover:text-amber-400 hover:bg-slate-800 transition" title="Engine & Settings">
           <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
         </button>
       </div>
     </div>
 
-    <!-- Main Navigation Items (Simplified 6-Area Navigation) -->
+    <!-- Main Navigation Items -->
     <nav class="flex-1 p-3.5 space-y-1 overflow-y-auto">
       <button class="sidebar-nav-btn active" data-view="dashboard">
         <i data-lucide="layout-dashboard" class="w-4 h-4 mr-2.5 nav-icon"></i>
@@ -134,8 +137,13 @@
         <span>Quizzes</span>
       </button>
 
+      <button class="sidebar-nav-btn" data-view="pomodoro">
+        <i data-lucide="timer" class="w-4 h-4 mr-2.5 nav-icon text-indigo-400"></i>
+        <span>Focus Timer</span>
+      </button>
+
       <button class="sidebar-nav-btn" data-view="progress">
-        <i data-lucide="timer" class="w-4 h-4 mr-2.5 nav-icon"></i>
+        <i data-lucide="trophy" class="w-4 h-4 mr-2.5 nav-icon"></i>
         <span>My Progress</span>
       </button>
 
@@ -220,7 +228,7 @@
               What would you like to study today?
             </h2>
             <p class="text-xs text-slate-500 leading-relaxed">
-              Welcome back, Alex. Choose a primary action below to instantly generate flashcards, break down homework into micro-tasks, or organize your evening study window before your <span class="font-semibold text-slate-700">10:30 PM bedtime</span>.
+              Welcome back, <span id="dash-profile-name" class="font-semibold text-slate-700">Milan</span>. Choose a primary action below to instantly generate flashcards, break down homework into micro-tasks, or organize your evening study window before your <span class="font-semibold text-slate-700">10:30 PM bedtime</span>.
             </p>
           </div>
 
@@ -229,9 +237,9 @@
               <i data-lucide="sparkles" class="w-4 h-4"></i>
               <span>Create Flashcards</span>
             </button>
-            <button class="btn-goto-view px-4 py-2.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold transition flex items-center space-x-2" data-view="progress">
+            <button class="btn-goto-view px-4 py-2.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold transition flex items-center space-x-2" data-view="pomodoro">
               <i data-lucide="timer" class="w-4 h-4 text-indigo-600"></i>
-              <span>Focus Sprint</span>
+              <span>Focus Timer</span>
             </button>
           </div>
         </div>
@@ -1180,98 +1188,138 @@
           </div>
         </div>
 
-        <!-- Focus Studio & Priority Queue -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          
-          <!-- Pomodoro Studio & Pink Noise (5 cols) -->
-          <div class="lg:col-span-5 saas-card p-6 space-y-5">
+        <!-- Priority Queue Checklist (Full Width inside My Progress) -->
+        <div class="saas-card p-6 space-y-4">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div class="flex items-center space-x-2">
+              <i data-lucide="list-todo" class="w-4 h-4 text-indigo-600"></i>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Tonight's Scheduled Micro-Tasks</h3>
+            </div>
+            <div class="flex items-center space-x-3">
+              <span class="text-[11px] text-indigo-700 font-semibold">+30 XP per task</span>
+              <button class="btn-goto-view text-xs text-indigo-600 hover:text-indigo-800 font-semibold" data-view="pomodoro">
+                Open Focus Timer &rarr;
+              </button>
+            </div>
+          </div>
+
+          <div id="priority-queue-list" class="space-y-2.5">
+            <!-- Dynamically populated tonight tasks -->
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500 flex items-center justify-between">
+            <span>💡 <strong>XP Integrity:</strong> XP is awarded strictly once per micro-task. Retoggling completed tasks does not inflate student XP scores.</span>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ============================================================ -->
+      <!-- VIEW 6B: FOCUS TIMER (DEDICATED POMODORO & PINK NOISE TAB) -->
+      <!-- ============================================================ -->
+      <section id="view-pomodoro" class="app-view hidden space-y-6">
+
+        <!-- Focus Timer Header -->
+        <div class="saas-card p-6 bg-gradient-to-r from-white via-indigo-50/30 to-white flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1 max-w-xl">
+            <div class="flex items-center space-x-2 text-indigo-700 text-xs font-bold uppercase tracking-wider">
+              <i data-lucide="timer" class="w-4 h-4"></i>
+              <span>Distraction-Free Focus Studio</span>
+            </div>
+            <h2 class="text-xl md:text-2xl font-bold text-[#172033] tracking-tight">Pomodoro Focus Timer & Pink Noise</h2>
+            <p class="text-xs text-slate-600">
+              Lock in with 25-minute deep-work sprints, take 5-minute restorative breaks, and mask background distractions using live Web Audio API pink noise.
+            </p>
+          </div>
+
+          <button class="btn-goto-view px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold transition flex items-center space-x-1.5 shadow-sm" data-view="progress">
+            <i data-lucide="list-todo" class="w-4 h-4 text-indigo-600"></i>
+            <span>View Tonight's Tasks</span>
+          </button>
+        </div>
+
+        <!-- Centered Two-Panel Focus Studio -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+          <!-- Main Pomodoro Timer Card (7 cols) -->
+          <div class="lg:col-span-7 saas-card p-6 md:p-8 space-y-6">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
               <div class="flex items-center space-x-2">
                 <i data-lucide="timer" class="w-4 h-4 text-indigo-600"></i>
                 <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Pomodoro Focus Timer</h3>
               </div>
-              
+
               <!-- Focus vs Short Break Toggle Pills -->
               <div class="flex p-0.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px]">
-                <button id="btn-mode-focus" class="pomodoro-mode-btn active px-2.5 py-1 rounded-md transition font-semibold">
+                <button id="btn-mode-focus" class="pomodoro-mode-btn active px-3 py-1.5 rounded-md transition font-semibold">
                   Focus (25m)
                 </button>
-                <button id="btn-mode-break" class="pomodoro-mode-btn px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition font-semibold">
+                <button id="btn-mode-break" class="pomodoro-mode-btn px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition font-semibold">
                   Break (5m)
                 </button>
               </div>
             </div>
 
             <!-- Digital Timer Display (Indigo Focus Studio) -->
-            <div class="pomodoro-timer-box text-center py-6">
-              <div id="pomodoro-timer" class="font-mono text-5xl font-extrabold text-[#172033] tracking-wider my-1">
+            <div class="pomodoro-timer-box text-center py-10">
+              <div id="pomodoro-timer" class="font-mono text-6xl md:text-7xl font-extrabold text-[#172033] tracking-wider my-2">
                 25:00
               </div>
-              <span id="pomodoro-state-label" class="text-[11px] uppercase tracking-wider font-semibold text-indigo-700">
-                Deep Work Sprint
+              <span id="pomodoro-state-label" class="text-xs uppercase tracking-wider font-semibold text-indigo-700">
+                Deep Work Sprint (25 Mins)
               </span>
             </div>
 
             <!-- Timer Actions -->
-            <div class="flex items-center space-x-2">
-              <button id="btn-pomodoro-toggle" class="flex-1 py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center justify-center space-x-1.5 transition shadow-sm active:scale-[0.99]">
+            <div class="flex items-center space-x-3">
+              <button id="btn-pomodoro-toggle" class="flex-1 py-3 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold flex items-center justify-center space-x-2 transition shadow-sm active:scale-[0.99]">
                 <i data-lucide="play" class="w-4 h-4 fill-current"></i>
                 <span id="pomodoro-btn-label">Start Focus Sprint</span>
               </button>
-              <button id="btn-pomodoro-reset" class="py-2.5 px-3.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs transition shadow-sm" title="Reset Timer">
+              <button id="btn-pomodoro-reset" class="py-3 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center space-x-1.5 transition shadow-sm" title="Reset Timer">
                 <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                <span>Reset</span>
               </button>
-            </div>
-
-            <!-- Pink Noise Sound Studio -->
-            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center space-x-2">
-                  <i data-lucide="headphones" class="w-4 h-4 text-indigo-600"></i>
-                  <span class="text-xs font-bold text-slate-800">Algorithmic Pink Noise (1/f)</span>
-                </div>
-                <div id="sound-indicator" class="hidden items-center space-x-0.5 h-4">
-                  <span class="sound-bar h-2"></span>
-                  <span class="sound-bar h-3"></span>
-                  <span class="sound-bar h-2.5"></span>
-                  <span class="sound-bar h-4"></span>
-                </div>
-              </div>
-
-              <p class="text-[11px] text-slate-500 leading-relaxed">
-                Synthesized live via the browser's native Web Audio API to mask domestic distraction and enhance cognitive focus.
-              </p>
-
-              <div class="flex items-center justify-between pt-1 text-xs">
-                <button id="btn-toggle-noise" class="px-3.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-medium flex items-center space-x-1.5 transition shadow-sm">
-                  <i data-lucide="volume-2" class="w-3.5 h-3.5 text-indigo-600"></i>
-                  <span id="noise-label">Play Pink Noise</span>
-                </button>
-
-                <div class="flex items-center space-x-1.5 text-slate-500 text-[11px]">
-                  <span>Vol:</span>
-                  <input type="range" id="noise-vol-slider" min="0" max="1" step="0.05" value="0.25" class="w-20 accent-indigo-600">
-                </div>
-              </div>
             </div>
           </div>
 
-          <!-- Priority Queue Checklist (7 cols) -->
-          <div class="lg:col-span-7 saas-card p-6 space-y-4">
+          <!-- Pink Noise Sound Studio Card (5 cols) -->
+          <div class="lg:col-span-5 saas-card p-6 space-y-5">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
               <div class="flex items-center space-x-2">
-                <i data-lucide="list-todo" class="w-4 h-4 text-indigo-600"></i>
-                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Tonight's Scheduled Micro-Tasks</h3>
+                <i data-lucide="headphones" class="w-4 h-4 text-indigo-600"></i>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Algorithmic Pink Noise (1/f)</h3>
               </div>
-              <span class="text-[11px] text-indigo-700 font-semibold">+30 XP per task</span>
+              <div id="sound-indicator" class="hidden items-center space-x-0.5 h-4">
+                <span class="sound-bar h-2"></span>
+                <span class="sound-bar h-3"></span>
+                <span class="sound-bar h-2.5"></span>
+                <span class="sound-bar h-4"></span>
+              </div>
             </div>
 
-            <div id="priority-queue-list" class="space-y-2.5">
-              <!-- Dynamically populated tonight tasks -->
+            <p class="text-xs text-slate-500 leading-relaxed">
+              Synthesized live via your browser's native Web Audio API to mask background noise and help sustain focus during 25-minute sprints.
+            </p>
+
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
+              <button id="btn-toggle-noise" class="w-full py-2.5 px-4 rounded-lg bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-[#172033] text-xs font-bold flex items-center justify-center space-x-2 transition shadow-sm">
+                <i data-lucide="volume-2" class="w-4 h-4 text-indigo-600"></i>
+                <span id="noise-label">Play Pink Noise</span>
+              </button>
+
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between text-[11px] text-slate-600 font-medium">
+                  <span>Volume</span>
+                  <span class="font-mono text-indigo-700">1/f Acoustic Mask</span>
+                </div>
+                <input type="range" id="noise-vol-slider" min="0" max="1" step="0.05" value="0.25" class="w-full accent-indigo-600">
+              </div>
             </div>
 
-            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500 flex items-center justify-between">
-              <span>💡 <strong>XP Integrity:</strong> XP is awarded strictly once per micro-task. Retoggling completed tasks does not inflate student XP scores.</span>
+            <div class="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-100 text-[11px] text-slate-600 space-y-1">
+              <div class="font-bold text-indigo-900">How Pomodoro Works</div>
+              <p>1. Work on one task for 25 minutes with zero distractions.<br>2. Take a 5-minute break when the chime sounds.<br>3. Check off finished tasks in <strong>My Progress</strong> to earn +30 XP.</p>
             </div>
           </div>
 
@@ -1552,14 +1600,51 @@
     </div>
   </div>
 
+  <!-- ============================================================ -->
+  <!-- MODAL: EDIT STUDENT PROFILE -->
+  <!-- ============================================================ -->
+  <div id="modal-profile" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center space-x-2">
+          <i data-lucide="user-pen" class="w-4 h-4 text-indigo-600"></i>
+          <h3 class="text-sm font-bold text-slate-900">Edit Student Profile</h3>
+        </div>
+        <button class="btn-close-modal text-slate-400 hover:text-slate-700" data-modal="modal-profile">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="form-edit-profile" class="space-y-3.5 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Full Name</label>
+          <input type="text" id="setting-profile-name" required placeholder="e.g. Milan Arun"
+            class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm">
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Grade / Course Track</label>
+          <input type="text" id="setting-profile-grade" placeholder="e.g. Junior • 6 AP/Honors"
+            class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-indigo-600 transition shadow-sm">
+        </div>
+
+        <div class="flex justify-end space-x-2 pt-3 border-t border-slate-100">
+          <button type="submit" id="btn-save-profile" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm transition">
+            Save Profile
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast Notification Container -->
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
 
   <!-- SCRIPTS -->
-  <script src="js/audio.js?v=20261203a"></script>
-  <script src="js/storage.js?v=20261203a"></script>
-  <script src="js/agents.js?v=20261203a"></script>
-  <script src="js/app.js?v=20261203a"></script>
+  <script src="js/audio.js?v=20261203b"></script>
+  <script src="js/storage.js?v=20261203b"></script>
+  <script src="js/agents.js?v=20261203b"></script>
+  <script src="js/app.js?v=20261203b"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       lucide.createIcons();

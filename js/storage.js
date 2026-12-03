@@ -133,8 +133,8 @@ const DEFAULT_FLASHCARD_SETS = [
 ];
 
 const DEFAULT_PROFILE = {
-  name: 'Alex Rivera',
-  grade: '11th Grade (Junior)',
+  name: 'Milan Arun',
+  grade: 'Junior • 6 AP/Honors',
   level: 3,
   currentXP: 240,
   targetXP: 400,
@@ -641,6 +641,12 @@ class StorageManager {
       const p = JSON.parse(localStorage.getItem(STORAGE_KEYS.PROFILE));
       if (!p) return DEFAULT_PROFILE;
       if (!p.awardedActivityIds) p.awardedActivityIds = [];
+      // Migrate old default placeholder name to Milan Arun
+      if (p.name === 'Alex Rivera') {
+        p.name = 'Milan Arun';
+        if (!p.grade || p.grade === '11th Grade (Junior)') p.grade = 'Junior • 6 AP/Honors';
+        this.saveProfile(p);
+      }
       return p;
     } catch (e) {
       return DEFAULT_PROFILE;
