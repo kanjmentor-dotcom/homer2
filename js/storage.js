@@ -872,7 +872,24 @@ class StorageManager {
 
   addFlashcardSet(set) {
     const sets = this.getFlashcardSets();
-    sets.unshift(set);
+    // Strip large rawApiResponse from persisted localStorage copy while keeping clean deck schema
+    const { rawApiResponse, ...persistable } = set;
+    const normalizedSet = {
+      ...persistable,
+      date: persistable.createdAt || new Date().toISOString(),
+      cards: (persistable.cards || []).map((c, idx) => ({
+        id: c.id || `fc-${Date.now()}-${idx + 1}`,
+        front: c.front || c.retrievalPrompt || '',
+        back: c.back || c.mechanisticExplanation || '',
+        retrievalPrompt: c.front || c.retrievalPrompt || '',
+        mechanisticExplanation: c.back || c.mechanisticExplanation || '',
+        keyTerm: c.keyTerm || '',
+        difficulty: c.difficulty || 'medium',
+        hint: c.hint || '',
+        masteryLevel: c.masteryLevel || 0
+      }))
+    };
+    sets.unshift(normalizedSet);
     this.saveFlashcardSets(sets);
     return sets;
   }

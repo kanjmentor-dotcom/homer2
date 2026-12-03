@@ -56,12 +56,12 @@ class ScholarSwarmOrchestrator {
 
   /**
    * Smart Gemini REST caller with automatic live model discovery & fallback.
-   * Prevents 404 failures when older Gemini model IDs (e.g. gemini-2.0-flash / gemini-2.5-flash) are retired.
+   * Supports systemInstruction + responseSchema to prevent invalid or truncated JSON.
    */
-  async callGeminiSmart(apiKey, parts, { json = false, maxOutputTokens = 8192 } = {}) {
+  async callGeminiSmart(apiKey, parts, { json = false, maxOutputTokens = 16384, systemInstruction = null, responseSchema = null, temperature = null } = {}) {
     const baseCandidates = this._resolvedGeminiModel
-      ? [this._resolvedGeminiModel, 'gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash']
-      : ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
+      ? [this._resolvedGeminiModel, 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash']
+      : ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
     const tried = new Set();
     let lastError = null;
 
@@ -71,10 +71,15 @@ class ScholarSwarmOrchestrator {
       tried.add(cleanName);
 
       const body = { contents: [{ parts }] };
-      if (json || maxOutputTokens) {
+      if (systemInstruction) {
+        body.systemInstruction = { parts: [{ text: systemInstruction }] };
+      }
+      if (json || maxOutputTokens || responseSchema || temperature !== null) {
         body.generationConfig = {};
         if (json) body.generationConfig.responseMimeType = 'application/json';
+        if (responseSchema) body.generationConfig.responseSchema = responseSchema;
         if (maxOutputTokens) body.generationConfig.maxOutputTokens = maxOutputTokens;
+        if (temperature !== null) body.generationConfig.temperature = temperature;
       }
 
       const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${cleanName}:generateContent?key=${encodeURIComponent(apiKey)}`, {
@@ -1146,7 +1151,7 @@ Return ONLY a valid JSON object matching this schema:
       });
     }
 
-    const { text: rawText, modelName } = await this.callGeminiSmart(apiKey, parts, { json: true, maxOutputTokens: 8192 });
+    const { text: rawText, modelName } = await this.callGeminiSmart(apiKey, parts, { json: true, maxOutputTokens: 16384 });
     const cleanJson = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
     const parsed = JSON.parse(cleanJson);
     
@@ -1665,70 +1670,254 @@ Return ONLY a JSON object matching this schema:
   }
 
   // =========================================================================
-  // STANDALONE TOPIC + USER-NOTES FLASHCARD GENERATOR (PRIORITY FEATURE)
+  // FLASHCARD VALIDATOR (STRICT QUALITY GATE BEFORE DISPLAY)
   // =========================================================================
-  async generateTopicFlashcards({ subject, topic, details = '', count = 10, difficulty = 'Intermediate' }) {
+  normalizeCardText(str) {
+    return String(str || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  areNearlyIdentical(front, back) {
+    const nf = this.normalizeCardText(front);
+    const nb = this.normalizeCardText(back);
+    if (!nf || !nb) return true;
+    if (nf === nb) return true;
+    if (nf.length >= 12 && (nb.includes(nf) || nf.includes(nb))) {
+      const ratio = Math.min(nf.length, nb.length) / Math.max(nf.length, nb.length);
+      if (ratio >= 0.8) return true;
+    }
+    const fSet = new Set(nf.split(' ').filter(w => w.length > 2));
+    const bSet = new Set(nb.split(' ').filter(w => w.length > 2));
+    if (fSet.size > 0 && bSet.size > 0) {
+      let inter = 0;
+      fSet.forEach(w => { if (bSet.has(w)) inter++; });
+      const union = fSet.size + bSet.size - inter;
+      if (union > 0 && inter / union >= 0.8) return true;
+    }
+    return false;
+  }
+
+  validateFlashcards(rawCards, existingValid = []) {
+    const valid = [...existingValid];
+    const failures = [];
+    const seenFronts = new Set(valid.map(c => this.normalizeCardText(c.front || c.retrievalPrompt)));
+    const seenBacks = new Set(valid.map(c => this.normalizeCardText(c.back || c.mechanisticExplanation)));
+
+    (Array.isArray(rawCards) ? rawCards : []).forEach((c, idx) => {
+      const front = String(c.front || c.retrievalPrompt || '').trim();
+      const back = String(c.back || c.mechanisticExplanation || '').trim();
+      const keyTerm = String(c.keyTerm || '').trim();
+      const rawDiff = String(c.difficulty || 'medium').toLowerCase().trim();
+      const difficulty = ['easy', 'medium', 'hard'].includes(rawDiff) ? rawDiff : 'medium';
+      const hint = String(c.hint || '').trim();
+
+      if (!front || front.length < 10) {
+        failures.push(`Card #${idx + 1}: front is empty or under 10 characters.`);
+        return;
+      }
+      if (!back || back.length < 10) {
+        failures.push(`Card #${idx + 1}: back is empty or under 10 characters.`);
+        return;
+      }
+      if (this.areNearlyIdentical(front, back)) {
+        failures.push(`Card #${idx + 1} (${keyTerm || 'untitled'}): front and back are nearly identical.`);
+        return;
+      }
+      const nf = this.normalizeCardText(front);
+      const nb = this.normalizeCardText(back);
+      if (seenFronts.has(nf) || seenBacks.has(nb)) {
+        failures.push(`Card #${idx + 1} (${keyTerm || 'untitled'}): duplicate of another card.`);
+        return;
+      }
+
+      seenFronts.add(nf);
+      seenBacks.add(nb);
+      valid.push({
+        id: 'fc-gen-' + Date.now() + '-' + (valid.length + 1),
+        front,
+        back,
+        retrievalPrompt: front,
+        mechanisticExplanation: back,
+        keyTerm,
+        difficulty,
+        hint,
+        masteryLevel: 0
+      });
+    });
+
+    return { valid, failures };
+  }
+
+  // =========================================================================
+  // STANDALONE TOPIC + KEY-TERMS FLASHCARD GENERATOR (REAL GEMINI API + VALIDATION + RETRY)
+  // =========================================================================
+  async generateTopicFlashcards({
+    subject,
+    subjectLabel,
+    topic,
+    level = 'Intermediate',
+    numCards = 8,
+    count,
+    keyTerms = [],
+    assignmentContext = '',
+    details = ''
+  }) {
     const startTime = Date.now();
     const profile = window.scholarStorage.getProfile();
-    const apiKey = profile.geminiApiKey;
-    const targetCount = parseInt(count, 10) || 10;
-    const initialEngineLabel = apiKey ? 'Google Gemini 2.5 Flash API' : 'Local Heuristic Knowledge Engine';
+    const apiKey = (profile.geminiApiKey || '').trim();
+    const targetCount = parseInt(numCards || count, 10) || 8;
+    const cleanSubjectLabel = subjectLabel || (SUBJECT_CONFIG[subject] && SUBJECT_CONFIG[subject].name) || subject || 'General Studies';
+    const termsArr = Array.isArray(keyTerms)
+      ? keyTerms.map(t => String(t).trim()).filter(Boolean)
+      : String(keyTerms || '').split(/[,;\n]+/).map(t => t.trim()).filter(Boolean);
+    const combinedContext = [assignmentContext, details].filter(Boolean).join('\n').trim();
 
-    const noteWordCount = (details || '').trim() ? details.trim().split(/\s+/).length : 0;
     this.telemetry.emit(
       'concept_coach',
       'thinking',
-      `Synthesizing ${targetCount} ${difficulty} 3D flashcards for "${topic}" [${subject}] using ${noteWordCount > 0 ? `${noteWordCount} words of user-provided study notes` : 'topic knowledge rules'}.`,
+      `Requesting ${targetCount} ${level} flashcards for "${topic}" (${cleanSubjectLabel}) via POST /api/flashcards${termsArr.length ? ` covering ${termsArr.length} key terms` : ''}.`,
       `Target: ${topic} (${targetCount} cards)`,
       0,
-      initialEngineLabel
+      'Engine: Gemini'
     );
 
-    let cards = [];
-    let usedEngine = initialEngineLabel;
+    let validatedCards = [];
+    let usedEngine = 'Engine: Gemini';
+    let apiError = null;
+    let rawApiResponse = null;
+    let usedFallback = false;
 
-    if (apiKey) {
+    // 1. Primary path: POST /api/flashcards (server-side Gemini call with responseSchema + validation + retry)
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (apiKey) headers['X-Gemini-Key'] = apiKey;
+
+      const resp = await fetch('/api/flashcards', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          topic,
+          subject: cleanSubjectLabel,
+          level,
+          numCards: targetCount,
+          keyTerms: termsArr,
+          assignmentContext: combinedContext
+        })
+      });
+
+      const payload = await resp.json().catch(() => ({}));
+      if (resp.ok && Array.isArray(payload.cards) && payload.cards.length > 0) {
+        rawApiResponse = payload;
+        const checked = this.validateFlashcards(payload.cards);
+        validatedCards = checked.valid.slice(0, targetCount);
+        usedEngine = payload.model ? `Engine: Gemini (${payload.model})` : 'Engine: Gemini';
+      } else {
+        apiError = payload.error || `API returned HTTP ${resp.status}`;
+      }
+    } catch (err) {
+      apiError = err.message || 'Network error calling /api/flashcards';
+    }
+
+    // 2. Direct browser-to-Gemini backup if /api/flashcards wasn't available but user saved a key in Settings
+    if (validatedCards.length === 0 && apiKey) {
       try {
-        const sysPrompt = `You are Concept Coach, a high school study assistant in ScholarFlow AI.
-Generate up to ${targetCount} high-quality active-recall flashcards for a student studying the topic below.
+        const systemPrompt = `You are an expert ${cleanSubjectLabel} teacher creating ${level} flashcards. Use only accurate, verifiable facts. Each card tests ONE concept. Fronts are specific questions, never vague ('Define X' is allowed only for key vocabulary). Backs are 1-3 sentences with the key fact, and for AP U.S. History include a date, person, or example. Cover every key term provided. Do not invent facts, quotes, or dates. If you are unsure of something, leave it out.`;
 
-Subject: ${subject}
-Topic: ${topic}
-Difficulty: ${difficulty}
-Student's Provided Information / Notes:
-"""
-${details || 'No extra notes provided — cover core concepts of the topic.'}
-"""
+        const responseSchema = {
+          type: 'OBJECT',
+          properties: {
+            cards: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  front: { type: 'STRING' },
+                  back: { type: 'STRING' },
+                  keyTerm: { type: 'STRING' },
+                  difficulty: { type: 'STRING', enum: ['easy', 'medium', 'hard'] },
+                  hint: { type: 'STRING' }
+                },
+                required: ['front', 'back', 'keyTerm', 'difficulty', 'hint']
+              }
+            }
+          },
+          required: ['cards']
+        };
 
-STRICT GROUNDING RULES:
-1. If the student provided study information/notes above, base the flashcards DIRECTLY on the facts, definitions, processes, formulas, dates, and relationships in their information!
-2. Front (retrievalPrompt): A clear, specific active-recall question asking "what", "how", or "why" based on the provided information.
-3. Back (mechanisticExplanation): An accurate, clear answer drawn from and explaining their information (with mechanisms, relationships, or examples).
-4. Avoid repetitive or superficial questions.
+        const termsLine = termsArr.length > 0
+          ? `Key terms you MUST cover: ${termsArr.join(', ')}.`
+          : `No key terms were specified. Choose the ${targetCount} most important key terms for "${topic}".`;
+        const ctxLine = combinedContext ? `\nAssignment / Notes Context:\n${combinedContext}` : '';
+        const userPrompt = `Generate exactly ${targetCount} flashcards for Topic: "${topic}" (Subject: ${cleanSubjectLabel}, Level: ${level}).\n${termsLine}${ctxLine}`;
 
-Output ONLY a valid JSON object matching this exact schema, with NO markdown code fences or backticks:
-{"cards": [{"retrievalPrompt": "Question...", "mechanisticExplanation": "Explanatory answer..."}]}`;
+        const res1 = await this.callGeminiSmart(apiKey, [{ text: userPrompt }], {
+          json: true,
+          systemInstruction: systemPrompt,
+          responseSchema,
+          maxOutputTokens: 8192,
+          temperature: 0.3
+        });
 
-        const { text: rawFcText, modelName } = await this.callGeminiSmart(apiKey, [{ text: sysPrompt }], { json: true, maxOutputTokens: 4096 });
-        const clean = rawFcText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
-        const parsed = JSON.parse(clean);
-        if (Array.isArray(parsed.cards) && parsed.cards.length > 0) {
-          cards = parsed.cards.slice(0, targetCount).map((c, i) => ({
-            id: 'fc-ai-' + Date.now() + '-' + (i + 1),
-            retrievalPrompt: c.retrievalPrompt,
-            mechanisticExplanation: c.mechanisticExplanation,
-            masteryLevel: 0
-          }));
-          usedEngine = `Google Gemini (${modelName})`;
+        const parsed1 = JSON.parse(res1.text.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim());
+        rawApiResponse = parsed1;
+        let check = this.validateFlashcards(parsed1.cards || []);
+
+        // Retry once if fewer than numCards pass validation
+        if (check.valid.length < targetCount) {
+          const needed = targetCount - check.valid.length;
+          const covered = check.valid.map(c => c.keyTerm).filter(Boolean).join(', ');
+          const retryPrompt = `Generate ${needed} additional valid flashcards for Topic: "${topic}" (${cleanSubjectLabel}, ${level}).\nPrevious validation failures: ${check.failures.join('; ') || 'Not enough cards returned'}.\nAlready covered (do NOT repeat): ${covered}.\n${termsLine}${ctxLine}`;
+          try {
+            const res2 = await this.callGeminiSmart(apiKey, [{ text: retryPrompt }], {
+              json: true,
+              systemInstruction: systemPrompt,
+              responseSchema,
+              maxOutputTokens: 8192,
+              temperature: 0.3
+            });
+            const parsed2 = JSON.parse(res2.text.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim());
+            check = this.validateFlashcards(parsed2.cards || [], check.valid);
+          } catch (_) { /* keep valid cards from attempt 1 */ }
         }
-      } catch (err) {
-        console.warn('Gemini topic flashcards error, falling back to heuristic engine:', err);
+
+        if (check.valid.length > 0) {
+          validatedCards = check.valid.slice(0, targetCount);
+          usedEngine = `Engine: Gemini (${res1.modelName})`;
+          apiError = null;
+        }
+      } catch (directErr) {
+        apiError = directErr.message || apiError;
       }
     }
 
-    if (cards.length === 0) {
-      cards = this.heuristicTopicFlashcards({ subject, topic, details, count: targetCount, difficulty });
-      usedEngine = 'Local Heuristic Knowledge Engine';
+    // 3. Fallback to Local ONLY if the API call failed — and validate fallback cards too (never display blank/placeholder junk!)
+    if (validatedCards.length === 0) {
+      usedFallback = true;
+      usedEngine = 'Fallback: Local';
+      const fallbackRaw = this.heuristicTopicFlashcards({
+        subject,
+        topic,
+        details: combinedContext || termsArr.join(', '),
+        count: targetCount,
+        difficulty: level
+      });
+      const checkedFallback = this.validateFlashcards(fallbackRaw);
+      validatedCards = checkedFallback.valid.slice(0, targetCount);
+
+      if (validatedCards.length === 0) {
+        this.telemetry.emit(
+          'concept_coach',
+          'error',
+          `Flashcard generation failed: ${apiError || 'No valid cards could be generated.'}`,
+          `Topic: ${topic}`,
+          Date.now() - startTime,
+          'Fallback: Local'
+        );
+        throw new Error(apiError || 'Could not generate valid flashcards. Please check your Gemini API key in Settings and try again.');
+      }
     }
 
     const setId = 'fcset-' + Date.now();
@@ -1736,13 +1925,19 @@ Output ONLY a valid JSON object matching this exact schema, with NO markdown cod
       id: setId,
       title: topic,
       subject: subject || 'general',
+      subjectLabel: cleanSubjectLabel,
       topic: topic,
-      details: details || '',
-      difficulty: difficulty,
-      cardCount: cards.length,
+      keyTerms: termsArr,
+      details: combinedContext,
+      difficulty: level,
+      level: level,
+      cardCount: validatedCards.length,
       createdAt: new Date().toISOString(),
       engineType: usedEngine,
-      cards: cards
+      usedFallback,
+      apiError,
+      rawApiResponse,
+      cards: validatedCards
     };
 
     window.scholarStorage.addFlashcardSet(newSet);
@@ -1750,9 +1945,9 @@ Output ONLY a valid JSON object matching this exact schema, with NO markdown cod
     const latencyMs = Date.now() - startTime;
     this.telemetry.emit(
       'concept_coach',
-      'completed',
-      `Synthesized ${cards.length} 3D flashcards for "${topic}" (${difficulty} level)${noteWordCount > 0 ? ' extracted from user notes' : ''}. Ready to study.`,
-      `Set Created: ${topic} (${cards.length} cards)`,
+      usedFallback ? 'completed' : 'completed',
+      `Generated ${validatedCards.length} validated flashcards for "${topic}" (${level}) via ${usedEngine}${apiError ? ` [API error: ${apiError}]` : ''}.`,
+      `Deck Saved: ${topic} (${validatedCards.length} cards)`,
       latencyMs,
       usedEngine
     );

@@ -168,12 +168,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const isLiveGemini = !!profile.geminiApiKey;
     if (topEngineBadge) {
-      topEngineBadge.textContent = isLiveGemini ? 'Engine: Gemini 2.5 Flash' : 'Engine: Local Heuristic';
+      topEngineBadge.textContent = isLiveGemini ? 'Engine: Gemini' : 'Fallback: Local';
+      topEngineBadge.className = isLiveGemini
+        ? 'text-[11px] font-mono font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200'
+        : 'text-[11px] font-mono text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200';
     }
     if (monitorEngineLabel) {
       monitorEngineLabel.textContent = isLiveGemini
-        ? 'Engine: Google Gemini 2.5 Flash Live API'
-        : 'Engine: Local Heuristic Knowledge Base (Deterministic High-School Domain Rules)';
+        ? 'Engine: Google Gemini Live API (JSON Schema + Validation)'
+        : 'Fallback: Local Heuristic Knowledge Base (Configure Gemini API Key for Live LLM)';
     }
 
     const activeCount = assignments.filter(a => a.status !== 'completed').length;
@@ -1268,11 +1271,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // =========================================================================
-  // VIEW 2: TOPIC + USER-NOTES 3D FLASHCARD GENERATOR & STUDY STUDIO
+  // VIEW 2: TOPIC + KEY-TERMS 3D FLASHCARD GENERATOR & STUDY STUDIO
   // =========================================================================
   const formGenerateFlashcards = document.getElementById('form-generate-flashcards');
+  const fcGenAssignment = document.getElementById('fc-gen-assignment');
   const fcGenSubject = document.getElementById('fc-gen-subject');
   const fcGenTopic = document.getElementById('fc-gen-topic');
+  const fcGenKeyTerms = document.getElementById('fc-gen-keyterms');
   const fcGenDetails = document.getElementById('fc-gen-details');
   const fcGenCount = document.getElementById('fc-gen-count');
   const fcGenDifficulty = document.getElementById('fc-gen-difficulty');
@@ -1280,6 +1285,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnFcTryExample = document.getElementById('btn-fc-try-example');
   const fcGenAlert = document.getElementById('fc-gen-alert');
   const fcGenEngineHint = document.getElementById('fc-gen-engine-hint');
+  const toastContainer = document.getElementById('toast-container');
 
   const fcSavedSetsList = document.getElementById('fc-saved-sets-list');
   const fcSetsCount = document.getElementById('fc-sets-count');
@@ -1297,6 +1303,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const activeFlashcardEl = document.getElementById('active-flashcard');
   const cardFrontText = document.getElementById('card-front-text');
   const cardBackText = document.getElementById('card-back-text');
+  const cardKeyTermBadge = document.getElementById('card-keyterm-badge');
+  const cardDifficultyBadge = document.getElementById('card-difficulty-badge');
+  const cardHintWrapper = document.getElementById('card-hint-wrapper');
+  const btnCardHint = document.getElementById('btn-card-hint');
+  const cardHintText = document.getElementById('card-hint-text');
   const cardCounter = document.getElementById('card-counter');
   const cardMasteryBadge = document.getElementById('card-mastery-badge');
   const btnPrevCard = document.getElementById('btn-prev-card');
@@ -1305,29 +1316,103 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnCardStruggled = document.getElementById('btn-card-struggled');
 
   const subjectDisplayNames = {
-    bio: 'Biology',
-    history: 'History',
-    apush: 'History',
-    math: 'Mathematics',
-    lit: 'Literature',
-    chem: 'Chemistry',
-    general: 'Other'
+    apush: 'AP U.S. History',
+    history: 'AP U.S. History',
+    bio: 'AP Biology',
+    math: 'AP Calculus / Mathematics',
+    lit: 'AP English Literature',
+    chem: 'AP Chemistry',
+    general: 'Other / General'
   };
 
-  if (btnFcTryExample) {
-    btnFcTryExample.addEventListener('click', () => {
-      if (fcGenSubject) fcGenSubject.value = 'bio';
-      if (fcGenTopic) fcGenTopic.value = 'Photosynthesis';
-      if (fcGenDetails) {
-        fcGenDetails.value =
-          'Light-dependent reactions: Occur in the thylakoid membrane of chloroplasts; absorb sunlight and split water (photolysis) to release O2 and produce ATP and NADPH.\n' +
-          'Photosystem II: Uses light energy to excite electrons and replaces them by splitting H2O molecules.\n' +
-          'Chemiosmosis: Protons build up in the thylakoid lumen and flow through ATP synthase to generate ATP.\n' +
-          'Calvin Cycle: Takes place in the stroma; uses ATP and NADPH from the light reactions to fix CO2 into G3P sugar.\n' +
-          'Rubisco: The enzyme that catalyzes carbon fixation by attaching CO2 to 5-carbon RuBP.';
+  function showToast(message, type = 'info') {
+    if (!toastContainer) return;
+    const toast = document.createElement('div');
+    const styles = type === 'error'
+      ? 'bg-rose-600 text-white border-rose-700'
+      : type === 'warning'
+      ? 'bg-amber-600 text-white border-amber-700'
+      : 'bg-emerald-600 text-white border-emerald-700';
+    toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs font-semibold flex items-center justify-between gap-3 transition-opacity duration-300 ${styles}`;
+    toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+    toastContainer.appendChild(toast);
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      setTimeout(() => toast.remove(), 300);
+    }, 4500);
+  }
+
+  function updateEngineHeaderBadge(isGemini, labelOverride = null) {
+    if (!topEngineBadge) return;
+    if (isGemini) {
+      topEngineBadge.textContent = labelOverride || 'Engine: Gemini';
+      topEngineBadge.className = 'text-[11px] font-mono font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200';
+    } else {
+      topEngineBadge.textContent = 'Fallback: Local';
+      topEngineBadge.className = 'text-[11px] font-mono font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200';
+    }
+  }
+
+  function updateFlashcardGenerateBtnState() {
+    if (!btnGenerateFlashcards || !fcGenTopic) return;
+    const hasTopic = fcGenTopic.value.trim().length > 0;
+    btnGenerateFlashcards.disabled = !hasTopic;
+  }
+
+  function populateAssignmentContextSelect() {
+    if (!fcGenAssignment) return;
+    const prevVal = fcGenAssignment.value;
+    const assignments = window.scholarStorage.getAssignments();
+    fcGenAssignment.innerHTML = '<option value="">None (Standalone Topic)</option>';
+    assignments.forEach(asg => {
+      const opt = document.createElement('option');
+      opt.value = asg.id;
+      const subjName = subjectDisplayNames[asg.subject] || asg.subject;
+      opt.textContent = `[${subjName}] ${asg.title}`;
+      fcGenAssignment.appendChild(opt);
+    });
+    if (prevVal && assignments.some(a => a.id === prevVal)) {
+      fcGenAssignment.value = prevVal;
+    }
+  }
+
+  // Sync Subject & Topic whenever Assignment Context changes (fixes APUSH vs AP Bio mismatch!)
+  if (fcGenAssignment) {
+    fcGenAssignment.addEventListener('change', () => {
+      const asgId = fcGenAssignment.value;
+      if (!asgId) return;
+      const asg = window.scholarStorage.getAssignments().find(a => a.id === asgId);
+      if (!asg) return;
+
+      const mappedSubject = asg.subject === 'history' ? 'apush' : (asg.subject || 'general');
+      if (fcGenSubject) {
+        const hasOpt = Array.from(fcGenSubject.options).some(o => o.value === mappedSubject);
+        fcGenSubject.value = hasOpt ? mappedSubject : 'general';
       }
-      if (fcGenCount) fcGenCount.value = '5';
-      if (fcGenDifficulty) fcGenDifficulty.value = 'Intermediate';
+      if (fcGenTopic) {
+        fcGenTopic.value = asg.title;
+      }
+      updateFlashcardGenerateBtnState();
+    });
+  }
+
+  if (fcGenTopic) {
+    fcGenTopic.addEventListener('input', updateFlashcardGenerateBtnState);
+  }
+
+  if (btnFcTryExample) {
+    btnFcTryExample.textContent = 'Fill Example: Progressive Era (APUSH)';
+    btnFcTryExample.addEventListener('click', () => {
+      if (fcGenAssignment) fcGenAssignment.value = '';
+      if (fcGenSubject) fcGenSubject.value = 'apush';
+      if (fcGenTopic) fcGenTopic.value = 'Progressive Era';
+      if (fcGenKeyTerms) {
+        fcGenKeyTerms.value = 'Muckrakers, Square Deal, 17th Amendment, Upton Sinclair, Pure Food and Drug Act, Triangle Shirtwaist Fire';
+      }
+      if (fcGenDetails) fcGenDetails.value = '';
+      if (fcGenCount) fcGenCount.value = '8';
+      if (fcGenDifficulty) fcGenDifficulty.value = 'AP / Honors';
+      updateFlashcardGenerateBtnState();
       if (fcGenTopic) fcGenTopic.focus();
     });
   }
@@ -1336,15 +1421,25 @@ document.addEventListener('DOMContentLoaded', () => {
     formGenerateFlashcards.addEventListener('submit', async (e) => {
       e.preventDefault();
       const subject = fcGenSubject ? fcGenSubject.value : 'general';
+      const subjectLabel = subjectDisplayNames[subject] || (fcGenSubject && fcGenSubject.options[fcGenSubject.selectedIndex] ? fcGenSubject.options[fcGenSubject.selectedIndex].text : 'General Studies');
       const topic = fcGenTopic ? fcGenTopic.value.trim() : '';
+      const keyTermsRaw = fcGenKeyTerms ? fcGenKeyTerms.value.trim() : '';
+      const keyTerms = keyTermsRaw ? keyTermsRaw.split(/[,;\n]+/).map(t => t.trim()).filter(Boolean) : [];
       const details = fcGenDetails ? fcGenDetails.value.trim() : '';
-      const count = fcGenCount ? parseInt(fcGenCount.value, 10) : 10;
-      const difficulty = fcGenDifficulty ? fcGenDifficulty.value : 'Intermediate';
+      const numCards = fcGenCount ? parseInt(fcGenCount.value, 10) : 8;
+      const level = fcGenDifficulty ? fcGenDifficulty.value : 'AP / Honors';
+
+      let assignmentContext = '';
+      if (fcGenAssignment && fcGenAssignment.value) {
+        const asg = window.scholarStorage.getAssignments().find(a => a.id === fcGenAssignment.value);
+        if (asg) assignmentContext = `${asg.title}: ${asg.rawPrompt || ''}`;
+      }
 
       if (!topic) {
+        showToast('Please enter a Topic Name before generating flashcards.', 'error');
         if (fcGenAlert) {
           fcGenAlert.className = 'p-3 rounded-lg border text-xs bg-rose-50 border-rose-200 text-rose-800';
-          fcGenAlert.textContent = 'Please enter a topic name (for example: Photosynthesis, Civil War, or Mitosis).';
+          fcGenAlert.textContent = 'Topic Name is required to generate flashcards.';
           fcGenAlert.classList.remove('hidden');
         }
         return;
@@ -1352,7 +1447,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (btnGenerateFlashcards) {
         btnGenerateFlashcards.disabled = true;
-        btnGenerateFlashcards.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Building ${count} 3D Flashcards...</span>`;
+        btnGenerateFlashcards.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Generating ${numCards} Verified Flashcards...</span>`;
         lucide.createIcons();
       }
       if (fcGenAlert) fcGenAlert.classList.add('hidden');
@@ -1360,38 +1455,59 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         const newSet = await window.scholarSwarm.generateTopicFlashcards({
           subject,
+          subjectLabel,
           topic,
-          details,
-          count,
-          difficulty
+          level,
+          numCards,
+          keyTerms,
+          assignmentContext,
+          details
         });
 
         currentFlashcardSetId = newSet.id;
         currentFlashcardIndex = 0;
         flashcardSessionDone = false;
 
+        // Expose last raw API response for debugging/inspection
+        window.__lastFlashcardResponse = newSet.rawApiResponse || { cards: newSet.cards };
+
+        const isGemini = !newSet.usedFallback && (newSet.engineType || '').includes('Gemini');
         syncGamification();
+        updateEngineHeaderBadge(isGemini, isGemini ? 'Engine: Gemini' : 'Fallback: Local');
         renderFlashcardsView();
 
-        if (fcGenAlert) {
-          const isGemini = (newSet.engineType || '').includes('Gemini');
-          fcGenAlert.className = 'p-3 rounded-lg border text-xs bg-emerald-50 border-emerald-200 text-emerald-800';
-          fcGenAlert.textContent = `✓ Created "${newSet.title}" with ${newSet.cards.length} 3D flashcards (${isGemini ? 'Live Gemini AI' : 'Offline Study Engine'}${details ? ' from your notes' : ''}). Scroll down to study!`;
-          fcGenAlert.classList.remove('hidden');
+        if (isGemini) {
+          showToast(`Generated ${newSet.cards.length} verified Gemini flashcards for "${newSet.title}".`, 'success');
+          if (fcGenAlert) {
+            fcGenAlert.className = 'p-3 rounded-lg border text-xs bg-emerald-50 border-emerald-200 text-emerald-800';
+            fcGenAlert.textContent = `✓ Created "${newSet.title}" with ${newSet.cards.length} validated flashcards (${newSet.engineType}). Scroll down to study!`;
+            fcGenAlert.classList.remove('hidden');
+          }
+        } else {
+          const warnMsg = `Gemini API failed (${newSet.apiError || 'unavailable'}). Used Fallback: Local.`;
+          showToast(warnMsg, 'warning');
+          if (fcGenAlert) {
+            fcGenAlert.className = 'p-3 rounded-lg border text-xs bg-amber-50 border-amber-200 text-amber-900';
+            fcGenAlert.textContent = `⚠️ ${warnMsg} Showing ${newSet.cards.length} validated local cards.`;
+            fcGenAlert.classList.remove('hidden');
+          }
         }
 
         const studyStudio = document.getElementById('fc-study-studio');
         if (studyStudio) studyStudio.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch (err) {
+        updateEngineHeaderBadge(false);
+        const errMsg = err.message || 'Failed to generate valid flashcards. Please try again.';
+        showToast(errMsg, 'error');
         if (fcGenAlert) {
           fcGenAlert.className = 'p-3 rounded-lg border text-xs bg-rose-50 border-rose-200 text-rose-800';
-          fcGenAlert.textContent = 'Could not generate flashcards right now. Please check your topic and try again.';
+          fcGenAlert.textContent = `✖ ${errMsg}`;
           fcGenAlert.classList.remove('hidden');
         }
       } finally {
         if (btnGenerateFlashcards) {
-          btnGenerateFlashcards.disabled = false;
           btnGenerateFlashcards.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4"></i><span>Generate Flashcards</span>`;
+          updateFlashcardGenerateBtnState();
           lucide.createIcons();
         }
       }
@@ -1412,14 +1528,15 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderSavedFlashcardSets() {
     if (!fcSavedSetsList) return;
     const sets = window.scholarStorage.getFlashcardSets();
-    if (fcSetsCount) fcSetsCount.textContent = `${sets.length} Set${sets.length === 1 ? '' : 's'}`;
+    if (fcSetsCount) fcSetsCount.textContent = `${sets.length} Deck${sets.length === 1 ? '' : 's'}`;
     fcSavedSetsList.innerHTML = '';
 
     sets.forEach(set => {
       const isSelected = set.id === currentFlashcardSetId;
       const masteredCount = (set.cards || []).filter(c => (c.masteryLevel || 0) > 0).length;
       const total = (set.cards || []).length;
-      const subLabel = subjectDisplayNames[set.subject] || 'Study Set';
+      const subLabel = set.subjectLabel || subjectDisplayNames[set.subject] || 'Topic Deck';
+      const dateStr = set.createdAt ? new Date(set.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
 
       const item = document.createElement('div');
       item.className = `p-3 rounded-xl border transition cursor-pointer flex items-center justify-between gap-2 ${
@@ -1430,14 +1547,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
       item.innerHTML = `
         <div class="min-w-0 flex-1">
-          <div class="flex items-center space-x-1.5 mb-1">
+          <div class="flex items-center flex-wrap gap-1.5 mb-1">
             <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded badge-${set.subject || 'general'}">${escapeHtml(subLabel)}</span>
-            <span class="text-[10px] text-slate-400 font-mono">${total} cards • ${escapeHtml(set.difficulty || 'Intermediate')}</span>
+            <span class="text-[10px] text-slate-400 font-mono">${total} cards • ${escapeHtml(set.level || set.difficulty || 'Intermediate')}${dateStr ? ' • ' + dateStr : ''}</span>
           </div>
           <div class="text-xs font-bold text-[#172033] truncate">${escapeHtml(set.title)}</div>
           <div class="text-[10px] text-emerald-700 font-medium mt-0.5">${masteredCount}/${total} mastered</div>
         </div>
-        <button class="btn-delete-fcset p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0" title="Delete Set" data-id="${set.id}">
+        <button class="btn-delete-fcset p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0" title="Delete Deck" data-id="${set.id}">
           <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
         </button>
       `;
@@ -1452,7 +1569,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       item.querySelector('.btn-delete-fcset').addEventListener('click', (e) => {
         e.stopPropagation();
-        if (confirm(`Delete flashcard set "${set.title}"?`)) {
+        if (confirm(`Delete Topic Deck "${set.title}"?`)) {
           window.scholarStorage.deleteFlashcardSet(set.id);
           if (currentFlashcardSetId === set.id) currentFlashcardSetId = null;
           currentFlashcardIndex = 0;
@@ -1471,11 +1588,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (activeFlashcardEl) activeFlashcardEl.classList.remove('is-flipped');
 
     if (!activeSet || !activeSet.cards || activeSet.cards.length === 0) {
-      if (cardFrontText) cardFrontText.textContent = 'Create a flashcard set above to begin studying!';
+      if (cardFrontText) cardFrontText.textContent = 'Create a Topic Deck above to begin studying!';
       if (cardBackText) cardBackText.textContent = 'Your explanations will appear here.';
       if (cardCounter) cardCounter.textContent = 'Card 0 of 0';
       if (cardMasteryBadge) cardMasteryBadge.textContent = 'Mastered: 0 / 0';
       if (fcProgressBar) fcProgressBar.style.width = '0%';
+      if (cardKeyTermBadge) cardKeyTermBadge.classList.add('hidden');
+      if (cardDifficultyBadge) cardDifficultyBadge.classList.add('hidden');
+      if (cardHintWrapper) cardHintWrapper.classList.add('hidden');
       return;
     }
 
@@ -1484,19 +1604,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const masteredCount = cards.filter(c => (c.masteryLevel || 0) > 0).length;
 
     // Header metadata
-    const subLabel = subjectDisplayNames[activeSet.subject] || 'Other';
+    const subLabel = activeSet.subjectLabel || subjectDisplayNames[activeSet.subject] || 'Other';
     if (fcActiveSubjectBadge) {
       fcActiveSubjectBadge.textContent = subLabel;
       fcActiveSubjectBadge.className = `text-[10px] uppercase font-bold px-2 py-0.5 rounded badge-${activeSet.subject || 'general'}`;
     }
     if (fcActiveSetTitle) fcActiveSetTitle.textContent = activeSet.title;
-    if (fcActiveDifficultyBadge) fcActiveDifficultyBadge.textContent = activeSet.difficulty || 'Intermediate';
+    if (fcActiveDifficultyBadge) fcActiveDifficultyBadge.textContent = activeSet.level || activeSet.difficulty || 'Intermediate';
     if (fcActiveEngineBadge) {
-      const isLive = (activeSet.engineType || '').includes('Gemini');
-      fcActiveEngineBadge.textContent = isLive ? 'Live Gemini AI' : 'Offline Study Engine';
+      const isLive = !activeSet.usedFallback && (activeSet.engineType || '').includes('Gemini');
+      fcActiveEngineBadge.textContent = isLive ? (activeSet.engineType || 'Engine: Gemini') : 'Fallback: Local';
       fcActiveEngineBadge.className = isLive
         ? 'inline-flex items-center px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 font-semibold text-[10px]'
-        : 'inline-flex items-center px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100 font-medium text-[10px]';
+        : 'inline-flex items-center px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-medium text-[10px]';
     }
 
     if (cardMasteryBadge) cardMasteryBadge.textContent = `Mastered: ${masteredCount} / ${total}`;
@@ -1521,8 +1641,41 @@ document.addEventListener('DOMContentLoaded', () => {
     if (currentFlashcardIndex < 0) currentFlashcardIndex = 0;
 
     const currentCard = cards[currentFlashcardIndex];
-    if (cardFrontText) cardFrontText.textContent = currentCard.retrievalPrompt;
-    if (cardBackText) cardBackText.textContent = currentCard.mechanisticExplanation;
+    const frontStr = currentCard.front || currentCard.retrievalPrompt || '';
+    const backStr = currentCard.back || currentCard.mechanisticExplanation || '';
+    if (cardFrontText) cardFrontText.textContent = frontStr;
+    if (cardBackText) cardBackText.textContent = backStr;
+
+    // Key Term & Difficulty badges
+    if (cardKeyTermBadge) {
+      if (currentCard.keyTerm) {
+        cardKeyTermBadge.textContent = currentCard.keyTerm;
+        cardKeyTermBadge.classList.remove('hidden');
+      } else {
+        cardKeyTermBadge.classList.add('hidden');
+      }
+    }
+    if (cardDifficultyBadge) {
+      if (currentCard.difficulty) {
+        cardDifficultyBadge.textContent = currentCard.difficulty;
+        cardDifficultyBadge.classList.remove('hidden');
+      } else {
+        cardDifficultyBadge.classList.add('hidden');
+      }
+    }
+
+    // Hint toggle
+    if (cardHintWrapper && cardHintText && btnCardHint) {
+      if (currentCard.hint) {
+        cardHintWrapper.classList.remove('hidden');
+        cardHintText.textContent = `Hint: ${currentCard.hint}`;
+        cardHintText.classList.add('hidden');
+        btnCardHint.textContent = 'Show Hint';
+      } else {
+        cardHintWrapper.classList.add('hidden');
+      }
+    }
+
     if (cardCounter) cardCounter.textContent = `Card ${currentFlashcardIndex + 1} of ${total}`;
 
     const pct = Math.round(((currentFlashcardIndex + 1) / total) * 100);
@@ -1534,16 +1687,27 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderFlashcardsView() {
     const profile = window.scholarStorage.getProfile();
     if (fcGenEngineHint) {
-      fcGenEngineHint.textContent = profile.geminiApiKey ? 'Mode: Live Gemini AI' : 'Mode: Offline Study Engine';
+      fcGenEngineHint.textContent = profile.geminiApiKey ? 'Engine: Gemini Ready' : 'Fallback: Local (Add Gemini Key in Settings)';
     }
+    populateAssignmentContextSelect();
+    updateFlashcardGenerateBtnState();
     getActiveFlashcardSet();
     renderSavedFlashcardSets();
     renderFlashcard();
     lucide.createIcons();
   }
 
+  if (btnCardHint && cardHintText) {
+    btnCardHint.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const hidden = cardHintText.classList.toggle('hidden');
+      btnCardHint.textContent = hidden ? 'Show Hint' : 'Hide Hint';
+    });
+  }
+
   if (activeFlashcardEl) {
-    activeFlashcardEl.addEventListener('click', () => {
+    activeFlashcardEl.addEventListener('click', (e) => {
+      if (e.target.closest('#btn-card-hint')) return;
       activeFlashcardEl.classList.toggle('is-flipped');
     });
   }
