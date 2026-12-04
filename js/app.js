@@ -75,7 +75,7 @@ document.addEventListener('DOMContentLoaded', () => {
     dashboard: 'Home',
     flashcards: '3D Flashcard Generator & Study Studio',
     assignments: 'Homework Breakdown',
-    planner: 'Study Planner & Bedtime Defense',
+    planner: 'Schedule',
     quizzes: 'Practice Quizzes & Socratic Tutor',
     pomodoro: 'Pomodoro Focus Timer & Pink Noise',
     progress: 'My Progress & Tonight\'s Tasks',
@@ -1166,32 +1166,105 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function toLocalDateStr(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function parseLocalDateStr(dateStr) {
+    if (!dateStr || typeof dateStr !== 'string') return null;
+    const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) {
+      return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    }
+    const parsed = new Date(dateStr);
+    return isNaN(parsed.getTime()) ? null : new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+  }
+
+  function timeStrToMinutes(timeStr) {
+    if (!timeStr || typeof timeStr !== 'string') return 24 * 60;
+    const m = timeStr.match(/(\d{1,2}):(\d{2})/);
+    if (!m) return 24 * 60;
+    return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+  }
+
+  function formatSlot12Hour(slotStr) {
+    if (!slotStr) return '';
+    const parts = slotStr.split('-').map(p => p.trim());
+    if (parts.length === 2 && /^\d{1,2}:\d{2}$/.test(parts[0]) && /^\d{1,2}:\d{2}$/.test(parts[1])) {
+      return `${format12Hour(parts[0])} – ${format12Hour(parts[1])}`;
+    }
+    return slotStr;
+  }
+
+  function compareScheduleTasks(a, b) {
+    // 1. Chronological date first
+    const da = a.scheduledDate || a.dueDate || '9999-12-31';
+    const db = b.scheduledDate || b.dueDate || '9999-12-31';
+    if (da !== db) return da.localeCompare(db);
+    // 2. Earliest scheduled start time within the day
+    const ta = timeStrToMinutes(a.scheduledSlot);
+    const tb = timeStrToMinutes(b.scheduledSlot);
+    if (ta !== tb) return ta - tb;
+    // 3. Earliest assignment due date first (never last-added first)
+    const dueA = a.dueDate || '9999-12-31';
+    const dueB = b.dueDate || '9999-12-31';
+    if (dueA !== dueB) return dueA.localeCompare(dueB);
+    // 4. Task sequence order
+    return (a.sequenceOrder || 0) - (b.sequenceOrder || 0);
+  }
+
   function renderPlannerView() {
     const profile = window.scholarStorage.getProfile();
     const constraints = window.scholarStorage.getConstraints();
     const assignments = window.scholarStorage.getAssignments();
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayStr = toLocalDateStr(today);
+    const todayDow = today.getDay();
 
     const plannerBedtimeText = document.getElementById('planner-bedtime-text');
     if (plannerBedtimeText) {
       plannerBedtimeText.textContent = format12Hour(profile.targetBedtime);
     }
 
+    // 1. Recurring Commitments & Routine — STRICTLY ordered by next upcoming date & start time
     const ecGrid = document.getElementById('planner-extracurriculars-grid');
     if (ecGrid) {
       ecGrid.innerHTML = '';
-      const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const sortedConstraints = [...constraints].map(c => {
+        const daysAway = (Number(c.dayOfWeek) - todayDow + 7) % 7;
+        const nextDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + daysAway);
+        return { ...c, daysAway, nextDate, nextDateStr: toLocalDateStr(nextDate) };
+      }).sort((a, b) => {
+        if (a.daysAway !== b.daysAway) return a.daysAway - b.daysAway;
+        return timeStrToMinutes(a.startTime) - timeStrToMinutes(b.startTime);
+      });
 
-      constraints.forEach(c => {
+      if (sortedConstraints.length === 0) {
+        ecGrid.innerHTML = `<div class="col-span-full text-xs text-slate-400 italic py-2">No recurring commitments added yet. Click "Add Commitment" above to block off practices, clubs, or family routines.</div>`;
+      }
+
+      sortedConstraints.forEach(c => {
+        const nextLabel = c.daysAway === 0
+          ? `Today • ${c.nextDate.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}`
+          : c.daysAway === 1
+          ? `Tomorrow • ${c.nextDate.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}`
+          : c.nextDate.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+
         const card = document.createElement('div');
-        card.className = 'p-3 rounded-lg bg-white border border-slate-200 flex items-center justify-between shadow-xs';
+        card.className = `p-3 rounded-lg bg-white border ${c.daysAway === 0 ? 'border-indigo-300 bg-indigo-50/20' : 'border-slate-200'} flex items-center justify-between shadow-xs`;
         card.innerHTML = `
           <div>
-            <div class="flex items-center space-x-1.5 mb-0.5">
-              <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 border border-slate-200">${dayNames[c.dayOfWeek]}</span>
-              <span class="text-[10px] font-bold text-amber-700">${c.category || 'Routine'}</span>
+            <div class="flex items-center flex-wrap gap-1.5 mb-0.5">
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded ${c.daysAway === 0 ? 'bg-indigo-100 text-indigo-800 border-indigo-200 font-bold' : 'bg-slate-100 text-slate-700 border-slate-200'} border">${nextLabel}</span>
+              <span class="text-[10px] font-bold text-amber-700">${escapeHtml(c.category || 'Routine')}</span>
             </div>
             <div class="text-xs font-bold text-[#172033]">${escapeHtml(c.name)}</div>
-            <div class="text-[10px] text-slate-500 font-mono">${c.startTime} - ${c.endTime}</div>
+            <div class="text-[10px] text-slate-500 font-mono">${format12Hour(c.startTime)} – ${format12Hour(c.endTime)}</div>
           </div>
           <button class="btn-delete-ec text-slate-400 hover:text-rose-600 p-1.5 rounded-lg transition" data-id="${c.id}" title="Remove Commitment">
             <i data-lucide="trash-2" class="w-4 h-4"></i>
@@ -1207,38 +1280,99 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
+    // Collect every subtask across all assignments with parent metadata
+    const allTasks = [];
+    assignments.forEach(asg => {
+      (asg.subtasks || []).forEach(t => {
+        allTasks.push({
+          ...t,
+          assignmentId: asg.id,
+          subject: asg.subject,
+          assignmentTitle: asg.title,
+          dueDate: asg.dueDate
+        });
+      });
+    });
+
+    // Build chronological set of dates for the Schedule Calendar:
+    // - Next 7 consecutive days starting from Today
+    // - Plus any earlier date that has incomplete tasks
+    // - Plus any later date that has scheduled tasks or assignment due dates
+    const dateSet = new Set();
+    for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + dayOffset);
+      dateSet.add(toLocalDateStr(d));
+    }
+    allTasks.forEach(t => {
+      if (t.scheduledDate && (t.scheduledDate >= todayStr || !t.completed)) {
+        dateSet.add(t.scheduledDate);
+      }
+    });
+    assignments.forEach(asg => {
+      if (asg.dueDate && asg.dueDate >= todayStr && asg.status !== 'completed') {
+        dateSet.add(asg.dueDate);
+      }
+    });
+
+    const sortedDateStrs = Array.from(dateSet).sort((a, b) => a.localeCompare(b));
+
+    // 2. Schedule Calendar — STRICTLY ordered earliest date -> latest date, and tasks sorted by time & due date
     const calContainer = document.getElementById('calendar-days-container');
     if (calContainer) {
       calContainer.innerHTML = '';
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
 
-      for (let dayOffset = 0; dayOffset < 5; dayOffset++) {
-        const date = new Date(today.getTime() + dayOffset * 86400000);
-        const dateStr = date.toISOString().split('T')[0];
+      sortedDateStrs.forEach(dateStr => {
+        const date = parseLocalDateStr(dateStr);
+        if (!date) return;
         const dayOfWeek = date.getDay();
-        const dayName = date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+        const isToday = dateStr === todayStr;
+        const isPast = dateStr < todayStr;
+        const diffDays = Math.round((date - today) / 86400000);
+        const dayName = date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: date.getFullYear() !== today.getFullYear() ? 'numeric' : undefined });
 
-        const dayEC = constraints.filter(c => c.dayOfWeek === dayOfWeek);
+        // Commitments for this weekday sorted chronologically by startTime
+        const dayEC = constraints
+          .filter(c => Number(c.dayOfWeek) === dayOfWeek)
+          .sort((a, b) => timeStrToMinutes(a.startTime) - timeStrToMinutes(b.startTime));
 
-        const scheduledTasks = [];
-        assignments.forEach(asg => {
-          if (asg.subtasks) {
-            asg.subtasks.forEach(t => {
-              if (t.scheduledDate === dateStr) {
-                scheduledTasks.push({ ...t, subject: asg.subject, assignmentTitle: asg.title });
-              }
-            });
-          }
-        });
+        // Tasks scheduled on this exact date, sorted chronologically by time & due date (NEVER insertion order)
+        const scheduledTasks = allTasks
+          .filter(t => t.scheduledDate === dateStr)
+          .sort(compareScheduleTasks);
+
+        // Assignments due on this exact date, sorted alphabetically by title
+        const dueOnThisDate = assignments
+          .filter(a => a.dueDate === dateStr)
+          .sort((a, b) => (a.title || '').localeCompare(b.title || ''));
 
         const dayCard = document.createElement('div');
-        dayCard.className = 'p-4 rounded-xl bg-white border border-slate-200 space-y-2.5 shadow-xs';
+        dayCard.className = `p-4 rounded-xl border space-y-2.5 shadow-xs ${
+          isToday
+            ? 'bg-indigo-50/30 border-indigo-300 ring-1 ring-indigo-200'
+            : isPast
+            ? 'bg-amber-50/30 border-amber-200'
+            : 'bg-white border-slate-200'
+        }`;
 
-        let ecTags = dayEC.map(c => `
+        const dayBadge = isToday
+          ? '<span class="text-[10px] bg-indigo-600 text-white px-2 py-0.5 rounded-full font-bold">Today</span>'
+          : diffDays === 1
+          ? '<span class="text-[10px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200 font-semibold">Tomorrow</span>'
+          : isPast
+          ? '<span class="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full border border-amber-200 font-semibold">Past Due / Carryover</span>'
+          : '';
+
+        const ecTags = dayEC.map(c => `
           <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] bg-white border border-slate-200 text-slate-700">
             <i data-lucide="activity" class="w-3 h-3 text-amber-500 mr-1"></i>
-            ${escapeHtml(c.name)} (${c.startTime}–${c.endTime})
+            ${escapeHtml(c.name)} (${format12Hour(c.startTime)}–${format12Hour(c.endTime)})
+          </span>
+        `).join('');
+
+        const dueTags = dueOnThisDate.map(a => `
+          <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] bg-rose-50 border border-rose-200 text-rose-700 font-semibold">
+            <i data-lucide="flag" class="w-3 h-3 mr-1"></i>
+            Due: ${escapeHtml(a.title)}
           </span>
         `).join('');
 
@@ -1247,35 +1381,159 @@ document.addEventListener('DOMContentLoaded', () => {
           taskBars = `<div class="text-[11px] text-slate-400 italic py-1">No homework scheduled. Free study / restful evening.</div>`;
         } else {
           taskBars = scheduledTasks.map(t => `
-            <div class="flex items-center justify-between p-2.5 rounded-lg bg-white border border-slate-200 text-xs shadow-sm">
-              <div class="flex items-center space-x-2.5 truncate">
-                <span class="w-2.5 h-2.5 rounded-full ${t.completed ? 'bg-emerald-500' : 'bg-indigo-600'} shrink-0"></span>
-                <span class="font-medium text-slate-800 truncate ${t.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</span>
-                <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded load-${t.cognitiveLoad}">${t.cognitiveLoad}</span>
+            <div class="flex items-center justify-between p-2.5 rounded-lg bg-white border border-slate-200 text-xs shadow-sm gap-2">
+              <div class="flex items-center space-x-2.5 min-w-0 flex-1">
+                <button type="button" class="btn-check-task w-4.5 h-4.5 w-5 h-5 rounded-md border border-slate-300 hover:border-indigo-600 flex items-center justify-center transition shrink-0 ${t.completed ? 'bg-indigo-600 border-indigo-600 text-white' : 'text-transparent'}"
+                  data-asg="${t.assignmentId}" data-task="${t.id}" title="${t.completed ? 'Mark incomplete' : 'Mark complete (+30 XP)'}">
+                  <i data-lucide="check" class="w-3 h-3"></i>
+                </button>
+                <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded badge-${t.subject || 'general'} shrink-0">${escapeHtml(t.subject || 'task')}</span>
+                <div class="min-w-0 flex-1">
+                  <div class="font-medium text-slate-800 truncate ${t.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</div>
+                  <div class="text-[10px] text-slate-400 truncate">${escapeHtml(t.assignmentTitle)} • Due ${t.dueDate || 'TBD'}</div>
+                </div>
+                <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded load-${t.cognitiveLoad} shrink-0">${t.cognitiveLoad}</span>
               </div>
-              <div class="text-[10px] text-slate-400 font-mono shrink-0 ml-2">
-                ${t.scheduledSlot || `${t.durationMinutes}m`}
+              <div class="text-[10px] text-slate-500 font-mono shrink-0 ml-2">
+                ${t.scheduledSlot ? formatSlot12Hour(t.scheduledSlot) : `${t.durationMinutes}m`}
               </div>
             </div>
           `).join('');
         }
 
         dayCard.innerHTML = `
-          <div class="flex items-center justify-between pb-2 border-b border-slate-200">
-            <div class="flex items-center space-x-2">
+          <div class="flex items-center justify-between pb-2 border-b border-slate-200/80">
+            <div class="flex items-center flex-wrap gap-2">
               <span class="text-xs font-bold text-slate-800">${dayName}</span>
-              ${dayOffset === 0 ? '<span class="text-[10px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full border border-indigo-100 font-semibold">Today</span>' : ''}
+              ${dayBadge}
             </div>
             <div class="text-[11px] text-amber-800 flex items-center space-x-1 font-medium">
               <i data-lucide="moon" class="w-3.5 h-3.5 text-amber-500"></i>
               <span>Hard Stop: ${format12Hour(profile.targetBedtime)}</span>
             </div>
           </div>
-          ${dayEC.length > 0 ? `<div class="flex flex-wrap gap-1.5">${ecTags}</div>` : ''}
+          ${(ecTags || dueTags) ? `<div class="flex flex-wrap gap-1.5">${ecTags}${dueTags}</div>` : ''}
           <div class="space-y-1.5">${taskBars}</div>
         `;
 
         calContainer.appendChild(dayCard);
+      });
+
+      bindTaskCheckButtons(calContainer);
+    }
+
+    // 3. BELOW THE CALENDAR: Current Day & What You Have to Do Today (strictly chronological)
+    const todayHeadingEl = document.getElementById('schedule-today-heading');
+    const todaySummaryEl = document.getElementById('schedule-today-summary');
+    const todayCommitmentsEl = document.getElementById('schedule-today-commitments');
+    const todayListEl = document.getElementById('schedule-today-list');
+
+    if (todayHeadingEl) {
+      todayHeadingEl.textContent = today.toLocaleDateString([], {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric'
+      });
+    }
+
+    const todayCommitments = constraints
+      .filter(c => Number(c.dayOfWeek) === todayDow)
+      .sort((a, b) => timeStrToMinutes(a.startTime) - timeStrToMinutes(b.startTime));
+
+    if (todayCommitmentsEl) {
+      if (todayCommitments.length > 0) {
+        todayCommitmentsEl.classList.remove('hidden');
+        todayCommitmentsEl.classList.add('flex');
+        todayCommitmentsEl.innerHTML = `
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mr-1">Today's Events:</span>
+          ${todayCommitments.map(c => `
+            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] bg-white border border-amber-200 text-slate-800 font-medium shadow-2xs">
+              <i data-lucide="clock" class="w-3 h-3 text-amber-500 mr-1.5"></i>
+              ${format12Hour(c.startTime)}–${format12Hour(c.endTime)} • ${escapeHtml(c.name)}
+            </span>
+          `).join('')}
+        `;
+      } else {
+        todayCommitmentsEl.classList.add('hidden');
+        todayCommitmentsEl.classList.remove('flex');
+        todayCommitmentsEl.innerHTML = '';
+      }
+    }
+
+    // Today's to-do tasks = tasks scheduled for today + any earlier incomplete carryover tasks, sorted chronologically
+    const todayTasks = allTasks
+      .filter(t => t.scheduledDate === todayStr || (t.scheduledDate && t.scheduledDate < todayStr && !t.completed))
+      .sort(compareScheduleTasks);
+
+    const remainingToday = todayTasks.filter(t => !t.completed);
+    const remainingTodayMins = remainingToday.reduce((sum, t) => sum + (t.durationMinutes || 0), 0);
+
+    if (todaySummaryEl) {
+      todaySummaryEl.textContent = remainingToday.length === 0
+        ? `All caught up for today! • Hard Stop ${format12Hour(profile.targetBedtime)}`
+        : `${remainingToday.length} task${remainingToday.length === 1 ? '' : 's'} to do • ${remainingTodayMins} mins • Hard Stop ${format12Hour(profile.targetBedtime)}`;
+    }
+
+    if (todayListEl) {
+      todayListEl.innerHTML = '';
+      if (todayTasks.length === 0) {
+        // Find the next upcoming incomplete task by date so student knows what's ahead
+        const nextUpcoming = allTasks
+          .filter(t => !t.completed && t.scheduledDate && t.scheduledDate > todayStr)
+          .sort(compareScheduleTasks)[0];
+
+        todayListEl.innerHTML = `
+          <div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-3">
+            <div class="space-y-0.5">
+              <div class="font-bold">🎉 Nothing scheduled on your plate for today!</div>
+              <div class="text-[11px] text-emerald-800">
+                ${nextUpcoming
+                  ? `Next up on <strong>${parseLocalDateStr(nextUpcoming.scheduledDate).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</strong>: ${escapeHtml(nextUpcoming.title)} (${escapeHtml(nextUpcoming.assignmentTitle)}).`
+                  : 'Add an assignment in the Assignments tab whenever you have new homework to schedule.'}
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        todayTasks.forEach(t => {
+          const isCarryover = t.scheduledDate && t.scheduledDate < todayStr;
+          const row = document.createElement('div');
+          row.className = `p-3.5 rounded-xl border flex items-center justify-between gap-3 transition ${
+            t.completed
+              ? 'bg-slate-50 border-slate-200 opacity-75'
+              : isCarryover
+              ? 'bg-amber-50/50 border-amber-300 shadow-xs'
+              : 'bg-white border-indigo-200/80 shadow-xs hover:border-indigo-400'
+          }`;
+
+          row.innerHTML = `
+            <div class="flex items-start space-x-3 min-w-0 flex-1">
+              <button type="button" class="btn-check-task mt-0.5 w-5 h-5 rounded-md border border-slate-300 hover:border-indigo-600 flex items-center justify-center transition shrink-0 ${t.completed ? 'bg-indigo-600 border-indigo-600 text-white' : 'text-transparent'}"
+                data-asg="${t.assignmentId}" data-task="${t.id}" title="${t.completed ? 'Mark incomplete' : 'Mark done (+30 XP)'}">
+                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+              </button>
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex items-center flex-wrap gap-1.5">
+                  <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded badge-${t.subject || 'general'}">${escapeHtml(t.subject || 'task')}</span>
+                  <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded load-${t.cognitiveLoad}">${t.cognitiveLoad}</span>
+                  ${isCarryover ? `<span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">Carryover from ${t.scheduledDate}</span>` : ''}
+                  <span class="text-[10px] font-mono text-slate-500">${t.scheduledSlot ? formatSlot12Hour(t.scheduledSlot) : `${t.durationMinutes}m`}</span>
+                </div>
+                <div class="text-xs font-bold text-[#172033] ${t.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</div>
+                <div class="text-[11px] text-slate-500 truncate">${escapeHtml(t.assignmentTitle)} • Due ${t.dueDate || 'TBD'} • ${t.durationMinutes} mins</div>
+              </div>
+            </div>
+            <div class="shrink-0">
+              <span class="text-[10px] font-bold px-2 py-1 rounded-lg ${t.completed ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-50 text-indigo-700 border border-indigo-100'}">
+                ${t.completed ? 'Done ✓' : `${t.durationMinutes}m`}
+              </span>
+            </div>
+          `;
+          todayListEl.appendChild(row);
+        });
+
+        bindTaskCheckButtons(todayListEl);
       }
     }
 
@@ -1286,7 +1544,7 @@ document.addEventListener('DOMContentLoaded', () => {
       assignments.forEach(a => {
         (a.subtasks || []).forEach(t => { if (!t.completed) totalRemaining++; });
       });
-      plainSummaryEl.textContent = `Plain-English Summary: Your ${totalRemaining} remaining study task${totalRemaining === 1 ? '' : 's'} ${totalRemaining === 1 ? 'is' : 'are'} spread around ${constraints.length} weekly activities, placing harder work earlier and stopping strictly before ${format12Hour(profile.targetBedtime)}.`;
+      plainSummaryEl.textContent = `Schedule Summary: ${totalRemaining} remaining study task${totalRemaining === 1 ? '' : 's'} sorted earliest-date first around ${constraints.length} weekly activities, stopping strictly before ${format12Hour(profile.targetBedtime)}.`;
     }
 
     lucide.createIcons();

@@ -1264,11 +1264,25 @@ Provide a clear, well-structured, concise answer with step-by-step reasoning whe
   // AGENT 2: Temporal Strategist (Feature 2)
   // =========================================================================
   async runTemporalStrategist(assignmentData, profile, constraints) {
+    const toLocalDateStr = (d) => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    };
+    const parseLocalDate = (str) => {
+      if (!str || typeof str !== 'string') return null;
+      const m = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      const parsed = new Date(str);
+      return isNaN(parsed.getTime()) ? null : new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+    };
+
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const dueDate = new Date(assignmentData.dueDate);
-    dueDate.setHours(0, 0, 0, 0);
+    const parsedDue = parseLocalDate(assignmentData.dueDate) || new Date(today.getTime() + 3 * 86400000);
+    const dueDate = new Date(parsedDue.getFullYear(), parsedDue.getMonth(), parsedDue.getDate());
 
     const daysUntilDue = Math.max(1, Math.round((dueDate - today) / (1000 * 60 * 60 * 24)));
     const targetBedtime = profile.targetBedtime || '22:30';
@@ -1290,9 +1304,9 @@ Provide a clear, well-structured, concise answer with step-by-step reasoning whe
 
     for (let i = 0; i < subtasks.length; i++) {
       const task = subtasks[i];
-      const targetDate = new Date(today.getTime() + currentDayOffset * 86400000);
+      const targetDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + currentDayOffset);
       const dayOfWeek = targetDate.getDay();
-      const dateStr = targetDate.toISOString().split('T')[0];
+      const dateStr = toLocalDateStr(targetDate);
 
       // Check extracurricular conflicts for this day
       const dayConflicts = constraints.filter(c => c.dayOfWeek === dayOfWeek);
