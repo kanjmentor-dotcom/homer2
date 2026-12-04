@@ -680,7 +680,7 @@ class StorageManager {
     const list = this.getConstraints();
     list.push({
       ...constraint,
-      id: 'ec-' + Date.now()
+      id: constraint.id || ('ec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7))
     });
     this.saveConstraints(list);
     return list;

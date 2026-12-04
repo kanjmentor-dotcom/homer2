@@ -1136,8 +1136,31 @@ document.addEventListener('DOMContentLoaded', () => {
   const formAddEc = document.getElementById('form-add-ec');
   const btnEditBedtimePlanner = document.getElementById('btn-edit-bedtime-planner');
 
+  const ecDaysError = document.getElementById('ec-days-error');
+
+  function setSelectedEcDays(dayNums) {
+    const set = new Set(dayNums.map(String));
+    document.querySelectorAll('#ec-days-selector input[name="ec-days"]').forEach(cb => {
+      cb.checked = set.has(cb.value);
+    });
+    if (ecDaysError) ecDaysError.classList.add('hidden');
+  }
+
+  document.querySelectorAll('.btn-ec-day-preset').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const days = (btn.getAttribute('data-days') || '').split(',').filter(Boolean);
+      setSelectedEcDays(days);
+    });
+  });
+
   if (btnAddEc && modalAddEc) {
     btnAddEc.addEventListener('click', () => {
+      if (ecDaysError) ecDaysError.classList.add('hidden');
+      // Default to today's day of the week if nothing is checked yet
+      const checkedCount = document.querySelectorAll('#ec-days-selector input[name="ec-days"]:checked').length;
+      if (checkedCount === 0) {
+        setSelectedEcDays([new Date().getDay()]);
+      }
       modalAddEc.classList.remove('hidden');
       modalAddEc.classList.add('flex');
     });
@@ -1147,15 +1170,33 @@ document.addEventListener('DOMContentLoaded', () => {
     formAddEc.addEventListener('submit', (e) => {
       e.preventDefault();
       const name = document.getElementById('ec-name').value.trim();
-      const dayOfWeek = parseInt(document.getElementById('ec-day').value, 10);
+      const selectedDays = Array.from(document.querySelectorAll('#ec-days-selector input[name="ec-days"]:checked'))
+        .map(cb => parseInt(cb.value, 10))
+        .filter(n => !isNaN(n));
       const startTime = document.getElementById('ec-start').value;
       const endTime = document.getElementById('ec-end').value;
       const category = document.getElementById('ec-cat').value;
 
-      window.scholarStorage.addConstraint({ name, dayOfWeek, startTime, endTime, category });
+      if (selectedDays.length === 0) {
+        if (ecDaysError) ecDaysError.classList.remove('hidden');
+        return;
+      }
+      if (ecDaysError) ecDaysError.classList.add('hidden');
+
+      selectedDays.forEach(dayOfWeek => {
+        window.scholarStorage.addConstraint({ name, dayOfWeek, startTime, endTime, category });
+      });
+
+      const shortDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const dayListLabel = selectedDays.map(d => shortDays[d]).join(', ');
+      if (typeof showToast === 'function') {
+        showToast(`Added "${name}" to ${selectedDays.length} day${selectedDays.length === 1 ? '' : 's'} (${dayListLabel}).`, 'success');
+      }
+
       modalAddEc.classList.add('hidden');
       modalAddEc.classList.remove('flex');
       formAddEc.reset();
+      setSelectedEcDays([new Date().getDay()]);
       renderPlannerView();
     });
   }
