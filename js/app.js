@@ -1222,6 +1222,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const btnToggleCalendarExtended = document.getElementById('btn-toggle-calendar-extended');
   const btnToggleTodayExtended = document.getElementById('btn-toggle-today-extended');
+  const btnCalScrollLeft = document.getElementById('btn-cal-scroll-left');
+  const btnCalScrollRight = document.getElementById('btn-cal-scroll-right');
+
+  if (btnCalScrollLeft) {
+    btnCalScrollLeft.addEventListener('click', () => {
+      const cal = document.getElementById('calendar-days-container');
+      if (cal) cal.scrollBy({ left: -280, behavior: 'smooth' });
+    });
+  }
+
+  if (btnCalScrollRight) {
+    btnCalScrollRight.addEventListener('click', () => {
+      const cal = document.getElementById('calendar-days-container');
+      if (cal) cal.scrollBy({ left: 280, behavior: 'smooth' });
+    });
+  }
 
   if (btnToggleCalendarExtended) {
     btnToggleCalendarExtended.addEventListener('click', () => {
@@ -1341,7 +1357,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const sortedUpcomingDates = Array.from(upcomingDateSet).sort((a, b) => a.localeCompare(b));
     const sortedPastDates = Array.from(pastDateSet).sort((a, b) => a.localeCompare(b));
 
-    const buildDayRow = (dateStr) => {
+    const buildDayColumn = (dateStr) => {
       const date = parseLocalDateStr(dateStr);
       if (!date) return null;
       const dayOfWeek = date.getDay();
@@ -1363,30 +1379,32 @@ document.addEventListener('DOMContentLoaded', () => {
         .filter(a => a.dueDate === dateStr)
         .sort((a, b) => (a.title || '').localeCompare(b.title || ''));
 
-      const row = document.createElement('div');
-      row.className = `schedule-day-row grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-4 px-5 sm:px-6 py-4 transition ${
+      const col = document.createElement('div');
+      col.className = `schedule-day-col min-w-[245px] w-[260px] shrink-0 flex flex-col rounded-xl border overflow-hidden shadow-xs transition ${
         isToday
-          ? 'bg-indigo-50/45 border-l-4 border-l-indigo-600'
+          ? 'bg-white border-indigo-400 ring-2 ring-indigo-500/15'
           : isPast
-          ? 'bg-amber-50/35 border-l-4 border-l-amber-400'
-          : 'bg-white hover:bg-slate-50/50'
+          ? 'bg-white border-amber-300'
+          : 'bg-white border-slate-200 hover:border-indigo-200'
       }`;
-      row.setAttribute('data-date', dateStr);
+      col.setAttribute('data-date', dateStr);
 
       const dayBadge = isToday
-        ? '<span class="text-[10px] bg-indigo-600 text-white px-2 py-0.5 rounded-full font-bold uppercase tracking-wide">Today</span>'
+        ? '<span class="text-[9px] bg-indigo-600 text-white px-2 py-0.5 rounded-full font-bold uppercase tracking-wide">Today</span>'
         : diffDays === 1
-        ? '<span class="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">Tomorrow</span>'
+        ? '<span class="text-[9px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">Tomorrow</span>'
         : isPast
-        ? '<span class="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold">Past Due</span>'
+        ? '<span class="text-[9px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold">Past Due</span>'
         : '';
 
-      const ecTags = dayEC.map(c => `
-        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] bg-amber-50/80 border border-amber-200 text-amber-950 font-medium">
-          <i data-lucide="activity" class="w-3 h-3 text-amber-600 mr-1.5 shrink-0"></i>
-          <span>${escapeHtml(c.name)}</span>
-          <span class="ml-1.5 font-mono text-[10px] text-amber-700">${format12Hour(c.startTime)}–${format12Hour(c.endTime)}</span>
-        </span>
+      const ecListHtml = dayEC.map(c => `
+        <div class="p-2 rounded-lg bg-amber-50/80 border border-amber-200/90 text-[11px] space-y-0.5">
+          <div class="flex items-center space-x-1.5 font-semibold text-amber-950">
+            <i data-lucide="activity" class="w-3 h-3 text-amber-600 shrink-0"></i>
+            <span class="truncate">${escapeHtml(c.name)}</span>
+          </div>
+          <div class="text-[10px] font-mono text-amber-700 pl-4">${format12Hour(c.startTime)} – ${format12Hour(c.endTime)}</div>
+        </div>
       `).join('');
 
       const dueCardsHtml = dueOnThisDate.map(a => {
@@ -1394,94 +1412,93 @@ document.addEventListener('DOMContentLoaded', () => {
         const doneCount = subs.filter(s => s.completed).length;
         const allDone = subs.length > 0 && doneCount === subs.length;
         const subItemsHtml = subs.map(s => `
-          <div class="flex items-start justify-between p-2 rounded-lg bg-white border border-slate-200/90 text-xs gap-2">
-            <div class="flex items-start space-x-2 min-w-0 flex-1">
-              <button type="button" class="btn-check-task mt-0.5 w-4.5 h-4.5 w-5 h-5 rounded-md border border-slate-300 hover:border-indigo-600 flex items-center justify-center transition shrink-0 ${s.completed ? 'bg-indigo-600 border-indigo-600 text-white' : 'text-transparent'}"
-                data-asg="${a.id}" data-task="${s.id}" title="${s.completed ? 'Mark incomplete' : 'Mark complete (+30 XP)'}">
-                <i data-lucide="check" class="w-3 h-3"></i>
-              </button>
-              <div class="min-w-0 flex-1">
-                <div class="font-medium text-slate-800 ${s.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(s.title)}</div>
-                ${scheduleExtendedMode && s.description ? `<div class="text-[10px] text-slate-500 mt-0.5 leading-relaxed">${escapeHtml(s.description)}</div>` : ''}
-              </div>
+          <div class="flex items-start space-x-2 p-2 rounded-lg bg-white border border-slate-200/90 text-[11px]">
+            <button type="button" class="btn-check-task mt-0.5 w-4 h-4 rounded border border-slate-300 hover:border-indigo-600 flex items-center justify-center transition shrink-0 ${s.completed ? 'bg-indigo-600 border-indigo-600 text-white' : 'text-transparent'}"
+              data-asg="${a.id}" data-task="${s.id}" title="${s.completed ? 'Mark incomplete' : 'Mark complete (+30 XP)'}">
+              <i data-lucide="check" class="w-2.5 h-2.5"></i>
+            </button>
+            <div class="min-w-0 flex-1">
+              <div class="font-medium text-slate-800 leading-snug ${s.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(s.title)}</div>
+              ${scheduleExtendedMode && s.description ? `<div class="text-[10px] text-slate-500 mt-0.5 leading-relaxed">${escapeHtml(s.description)}</div>` : ''}
             </div>
-            <span class="text-[10px] font-mono text-slate-400 shrink-0">${s.durationMinutes || 15}m</span>
           </div>
         `).join('');
 
         return `
-          <details class="rounded-lg border ${allDone ? 'bg-emerald-50/50 border-emerald-200' : 'bg-rose-50/40 border-rose-200'} overflow-hidden" ${scheduleExtendedMode ? 'open' : ''}>
-            <summary class="px-3 py-2 cursor-pointer flex items-center justify-between gap-2 text-[11px] font-semibold ${allDone ? 'text-emerald-800' : 'text-rose-800'} select-none hover:bg-white/50 transition">
-              <span class="flex items-center space-x-1.5 min-w-0">
-                <i data-lucide="${allDone ? 'check-circle-2' : 'flag'}" class="w-3.5 h-3.5 shrink-0"></i>
-                <span class="truncate">Due: ${escapeHtml(a.title)}</span>
-                <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded badge-${a.subject || 'general'} shrink-0">${escapeHtml(a.subject || 'task')}</span>
-              </span>
-              <span class="text-[10px] font-mono shrink-0 ${allDone ? 'text-emerald-700' : 'text-rose-700'}">${doneCount}/${subs.length} checked ▾</span>
+          <details class="rounded-lg border ${allDone ? 'bg-emerald-50/50 border-emerald-200' : 'bg-rose-50/50 border-rose-200'} overflow-hidden" ${scheduleExtendedMode ? 'open' : ''}>
+            <summary class="px-2.5 py-2 cursor-pointer space-y-1 select-none hover:bg-white/50 transition">
+              <div class="flex items-start space-x-1.5 text-[11px] font-semibold ${allDone ? 'text-emerald-800' : 'text-rose-800'}">
+                <i data-lucide="${allDone ? 'check-circle-2' : 'flag'}" class="w-3.5 h-3.5 shrink-0 mt-0.5"></i>
+                <span class="leading-snug line-clamp-2">Due: ${escapeHtml(a.title)}</span>
+              </div>
+              <div class="flex items-center justify-between pl-5">
+                <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded badge-${a.subject || 'general'}">${escapeHtml(a.subject || 'task')}</span>
+                <span class="text-[10px] font-mono ${allDone ? 'text-emerald-700' : 'text-rose-700'}">${doneCount}/${subs.length} checked ▾</span>
+              </div>
             </summary>
-            <div class="p-2.5 pt-1 space-y-1.5 border-t ${allDone ? 'border-emerald-200/70' : 'border-rose-200/70'}">
-              ${subItemsHtml || '<div class="text-[11px] text-slate-400 italic px-1">No micro-tasks for this assignment.</div>'}
+            <div class="p-2 pt-1 space-y-1.5 border-t ${allDone ? 'border-emerald-200/70' : 'border-rose-200/70'}">
+              ${subItemsHtml || '<div class="text-[10px] text-slate-400 italic px-1">No micro-tasks.</div>'}
             </div>
           </details>
         `;
       }).join('');
 
-      let taskRowsHtml = '';
-      if (scheduledTasks.length > 0) {
-        taskRowsHtml = `
-          <div class="space-y-1.5">
-            ${scheduledTasks.map(t => `
-              <div class="flex items-start justify-between p-2.5 rounded-lg bg-white border border-slate-200 text-xs shadow-2xs gap-2">
-                <div class="flex items-start space-x-2.5 min-w-0 flex-1">
-                  <button type="button" class="btn-check-task mt-0.5 w-5 h-5 rounded-md border border-slate-300 hover:border-indigo-600 flex items-center justify-center transition shrink-0 ${t.completed ? 'bg-indigo-600 border-indigo-600 text-white' : 'text-transparent'}"
-                    data-asg="${t.assignmentId}" data-task="${t.id}" title="${t.completed ? 'Mark incomplete' : 'Mark complete (+30 XP)'}">
-                    <i data-lucide="check" class="w-3 h-3"></i>
-                  </button>
-                  <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded badge-${t.subject || 'general'} shrink-0 mt-0.5">${escapeHtml(t.subject || 'task')}</span>
-                  <div class="min-w-0 flex-1">
-                    <div class="font-semibold text-slate-800 ${t.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</div>
-                    <div class="text-[10px] text-slate-400 truncate">${escapeHtml(t.assignmentTitle)} • Due ${t.dueDate || 'TBD'}</div>
-                    ${scheduleExtendedMode && t.description ? `<div class="text-[11px] text-slate-600 mt-1 leading-relaxed">${escapeHtml(t.description)}</div>` : ''}
-                  </div>
-                  <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded load-${t.cognitiveLoad} shrink-0">${t.cognitiveLoad}</span>
-                </div>
-                <div class="text-[10px] text-slate-500 font-mono shrink-0 ml-2">
-                  ${t.scheduledSlot ? formatSlot12Hour(t.scheduledSlot) : `${t.durationMinutes}m`}
-                </div>
-              </div>
-            `).join('')}
-          </div>
-        `;
-      } else if (!ecTags && !dueCardsHtml) {
-        taskRowsHtml = `<div class="text-xs text-slate-400 italic py-1">Nothing scheduled — free evening.</div>`;
-      } else if (!dueCardsHtml) {
-        taskRowsHtml = `<div class="text-[11px] text-slate-400 italic">No homework tasks scheduled for this day.</div>`;
-      }
-
-      row.innerHTML = `
-        <!-- Left Column: Day of Week & Date -->
-        <div class="sm:col-span-3 flex sm:flex-col justify-between sm:justify-start items-center sm:items-start gap-1.5 sm:pr-4 sm:border-r sm:border-slate-100">
-          <div>
-            <div class="flex items-center flex-wrap gap-1.5">
-              <span class="text-sm font-extrabold ${isToday ? 'text-indigo-700' : 'text-[#172033]'}">${weekdayFull}</span>
-              ${dayBadge}
+      const taskCardsHtml = scheduledTasks.map(t => `
+        <div class="p-2.5 rounded-lg bg-slate-50/80 border border-slate-200 text-[11px] space-y-1.5 shadow-2xs">
+          <div class="flex items-start space-x-2">
+            <button type="button" class="btn-check-task mt-0.5 w-4 h-4 rounded border border-slate-300 hover:border-indigo-600 flex items-center justify-center transition shrink-0 ${t.completed ? 'bg-indigo-600 border-indigo-600 text-white' : 'text-transparent'}"
+              data-asg="${t.assignmentId}" data-task="${t.id}" title="${t.completed ? 'Mark incomplete' : 'Mark complete (+30 XP)'}">
+              <i data-lucide="check" class="w-2.5 h-2.5"></i>
+            </button>
+            <div class="min-w-0 flex-1">
+              <div class="font-semibold text-slate-800 leading-snug ${t.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</div>
+              <div class="text-[10px] text-slate-400 truncate mt-0.5">${escapeHtml(t.assignmentTitle)}</div>
+              ${scheduleExtendedMode && t.description ? `<div class="text-[10px] text-slate-600 mt-1 leading-relaxed">${escapeHtml(t.description)}</div>` : ''}
             </div>
-            <div class="text-xs font-mono text-slate-500 mt-0.5">${dateShort}</div>
           </div>
-          <div class="inline-flex items-center space-x-1 text-[10px] text-amber-800 font-medium bg-amber-50/80 border border-amber-200/70 px-2 py-0.5 rounded-md sm:mt-1.5">
-            <i data-lucide="moon" class="w-3 h-3 text-amber-500"></i>
-            <span>Stop ${format12Hour(profile.targetBedtime)}</span>
+          <div class="flex items-center justify-between pl-6 gap-1">
+            <div class="flex items-center space-x-1">
+              <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded badge-${t.subject || 'general'}">${escapeHtml(t.subject || 'task')}</span>
+              <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded load-${t.cognitiveLoad}">${t.cognitiveLoad}</span>
+            </div>
+            <span class="text-[9px] font-mono text-slate-500 shrink-0">${t.scheduledSlot ? formatSlot12Hour(t.scheduledSlot) : `${t.durationMinutes}m`}</span>
+          </div>
+        </div>
+      `).join('');
+
+      const hasAnyItems = Boolean(ecListHtml || dueCardsHtml || taskCardsHtml);
+
+      col.innerHTML = `
+        <!-- Column Header: Day & Date -->
+        <div class="px-3.5 py-3 border-b ${
+          isToday
+            ? 'bg-indigo-600 text-white border-indigo-600'
+            : isPast
+            ? 'bg-amber-100/80 text-amber-950 border-amber-200'
+            : 'bg-slate-50 text-[#172033] border-slate-200'
+        }">
+          <div class="flex items-center justify-between gap-1.5">
+            <span class="text-sm font-extrabold tracking-tight">${weekdayFull}</span>
+            ${isToday ? '<span class="text-[9px] bg-white/20 text-white px-2 py-0.5 rounded-full font-bold uppercase tracking-wide border border-white/30">Today</span>' : dayBadge}
+          </div>
+          <div class="flex items-center justify-between mt-1">
+            <span class="text-[11px] font-mono ${isToday ? 'text-indigo-100' : 'text-slate-500'}">${dateShort}</span>
+            <span class="inline-flex items-center space-x-1 text-[10px] font-medium ${isToday ? 'text-indigo-100' : 'text-amber-700'}">
+              <i data-lucide="moon" class="w-3 h-3"></i>
+              <span>${format12Hour(profile.targetBedtime)}</span>
+            </span>
           </div>
         </div>
 
-        <!-- Right Column: What There Is to Do -->
-        <div class="sm:col-span-9 space-y-2 min-w-0">
-          ${ecTags ? `<div class="flex flex-wrap gap-1.5">${ecTags}</div>` : ''}
-          ${dueCardsHtml ? `<div class="space-y-1.5">${dueCardsHtml}</div>` : ''}
-          ${taskRowsHtml}
+        <!-- Column Body: Everything to do stacked under this day -->
+        <div class="p-3 space-y-2 flex-1 bg-white">
+          ${ecListHtml}
+          ${dueCardsHtml}
+          ${taskCardsHtml}
+          ${!hasAnyItems ? `<div class="text-[11px] text-slate-400 italic py-4 text-center">Nothing scheduled.<br>Free evening!</div>` : ''}
         </div>
       `;
-      return row;
+      return col;
     };
 
     // Sync Extended View toggle button labels
@@ -1490,18 +1507,24 @@ document.addEventListener('DOMContentLoaded', () => {
     const todayExtLabel = document.getElementById('today-extended-label');
     if (todayExtLabel) todayExtLabel.textContent = todayExtendedOpen ? 'Hide Extended Checklist' : 'Show Extended Checklist';
 
-    // 2. Schedule Calendar — Row 1 ALWAYS starts with Today, followed chronologically by each upcoming day
+    // 2. Schedule Calendar — Side-by-Side Columns starting with Today in Column 1
     const calContainer = document.getElementById('calendar-days-container');
+    const calPastContainer = document.getElementById('calendar-past-container');
     if (calContainer) {
       calContainer.innerHTML = '';
 
       sortedUpcomingDates.forEach(dateStr => {
-        const dayRow = buildDayRow(dateStr);
-        if (dayRow) calContainer.appendChild(dayRow);
+        const dayCol = buildDayColumn(dateStr);
+        if (dayCol) calContainer.appendChild(dayCol);
       });
 
-      // Tuck any earlier unfinished days cleanly at the bottom so Row 1 is always Today
+      bindTaskCheckButtons(calContainer);
+    }
+
+    if (calPastContainer) {
+      calPastContainer.innerHTML = '';
       if (sortedPastDates.length > 0) {
+        calPastContainer.classList.remove('hidden');
         const pastTaskCount = allTasks.filter(t => t.scheduledDate && t.scheduledDate < todayStr && !t.completed).length;
         const pastDrawer = document.createElement('details');
         pastDrawer.className = 'bg-amber-50/35';
@@ -1514,17 +1537,18 @@ document.addEventListener('DOMContentLoaded', () => {
             </span>
             <span class="text-[11px] font-medium text-amber-700">Click to expand &amp; check off</span>
           </summary>
-          <div class="past-days-list divide-y divide-amber-200/70 border-t border-amber-200/70"></div>
+          <div class="past-days-list flex items-stretch gap-3 p-4 overflow-x-auto border-t border-amber-200/70 bg-amber-50/20"></div>
         `;
         const pastList = pastDrawer.querySelector('.past-days-list');
         sortedPastDates.forEach(ds => {
-          const pastRow = buildDayRow(ds);
-          if (pastRow) pastList.appendChild(pastRow);
+          const pastCol = buildDayColumn(ds);
+          if (pastCol) pastList.appendChild(pastCol);
         });
-        calContainer.appendChild(pastDrawer);
+        calPastContainer.appendChild(pastDrawer);
+        bindTaskCheckButtons(calPastContainer);
+      } else {
+        calPastContainer.classList.add('hidden');
       }
-
-      bindTaskCheckButtons(calContainer);
     }
 
     // 3. BELOW THE CALENDAR: Current Day & What You Have to Do Today (strictly chronological)

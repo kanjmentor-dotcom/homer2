@@ -1004,34 +1004,40 @@
           </div>
         </div>
 
-        <!-- Chronological Row-Based Schedule Calendar (Starts with Today on Row 1) -->
+        <!-- Chronological Side-by-Side Day Columns Schedule Calendar (Column 1 = Today) -->
         <div class="saas-card overflow-hidden">
           <div class="px-6 py-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-white">
             <div class="flex items-center space-x-2">
-              <i data-lucide="calendar-range" class="w-4 h-4 text-indigo-600"></i>
-              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Weekly Schedule (By Day — Starting Today)</h3>
+              <i data-lucide="columns-3" class="w-4 h-4 text-indigo-600"></i>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Weekly Schedule (By Day Columns — Starting Today)</h3>
             </div>
-            <div class="flex items-center flex-wrap gap-3">
+            <div class="flex items-center flex-wrap gap-2.5">
+              <div class="flex items-center space-x-1">
+                <button type="button" id="btn-cal-scroll-left" class="p-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition" title="Scroll Left">
+                  <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" id="btn-cal-scroll-right" class="p-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition" title="Scroll Right">
+                  <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
               <button type="button" id="btn-toggle-calendar-extended" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-semibold transition flex items-center space-x-1.5">
                 <i data-lucide="chevrons-up-down" class="w-3.5 h-3.5"></i>
                 <span id="calendar-extended-label">Expand All Tasks</span>
               </button>
               <div class="flex items-center space-x-1.5 text-xs text-emerald-700 font-medium">
                 <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                <span>Auto-updates daily • Bedtime Defended</span>
+                <span>Auto-updates daily</span>
               </div>
             </div>
           </div>
 
-          <!-- Table Column Header -->
-          <div class="hidden sm:grid sm:grid-cols-12 bg-slate-50/90 border-b border-slate-200 px-6 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            <div class="sm:col-span-3">Day &amp; Date</div>
-            <div class="sm:col-span-9">What There Is to Do</div>
+          <!-- Side-by-Side Day Columns Board (Friday | Saturday | Sunday | Monday ...) -->
+          <div id="calendar-days-container" class="flex items-stretch gap-3 p-4 overflow-x-auto bg-slate-50/60">
+            <!-- Dynamically populated chronological day columns starting with Today -->
           </div>
 
-          <div id="calendar-days-container" class="divide-y divide-slate-200">
-            <!-- Dynamically populated chronological day rows starting with Today -->
-          </div>
+          <!-- Earlier Unfinished Days Collapsible Footer -->
+          <div id="calendar-past-container" class="border-t border-slate-200 hidden"></div>
         </div>
 
         <!-- Current Day & Today's To-Do List (Directly Below Calendar) -->
@@ -1759,10 +1765,10 @@
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
 
   <!-- SCRIPTS -->
-  <script src="js/audio.js?v=20261204d"></script>
-  <script src="js/storage.js?v=20261204d"></script>
-  <script src="js/agents.js?v=20261204d"></script>
-  <script src="js/app.js?v=20261204d"></script>
+  <script src="js/audio.js?v=20261204e"></script>
+  <script src="js/storage.js?v=20261204e"></script>
+  <script src="js/agents.js?v=20261204e"></script>
+  <script src="js/app.js?v=20261204e"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       lucide.createIcons();
