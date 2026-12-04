@@ -1294,129 +1294,156 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
-    // Build chronological set of dates for the Schedule Calendar:
-    // - Next 7 consecutive days starting from Today
-    // - Plus any earlier date that has incomplete tasks
-    // - Plus any later date that has scheduled tasks or assignment due dates
-    const dateSet = new Set();
+    // Build chronological sets of dates:
+    // - Upcoming/current dates: Today through +6 days + any future scheduled/due dates (strictly earliest -> latest)
+    // - Past dates with incomplete tasks: grouped into a clean collapsible Carryover drawer so Today starts cleanly at top
+    const upcomingDateSet = new Set();
+    const pastDateSet = new Set();
     for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
       const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + dayOffset);
-      dateSet.add(toLocalDateStr(d));
+      upcomingDateSet.add(toLocalDateStr(d));
     }
     allTasks.forEach(t => {
-      if (t.scheduledDate && (t.scheduledDate >= todayStr || !t.completed)) {
-        dateSet.add(t.scheduledDate);
+      if (!t.scheduledDate) return;
+      if (t.scheduledDate >= todayStr) {
+        upcomingDateSet.add(t.scheduledDate);
+      } else if (!t.completed) {
+        pastDateSet.add(t.scheduledDate);
       }
     });
     assignments.forEach(asg => {
       if (asg.dueDate && asg.dueDate >= todayStr && asg.status !== 'completed') {
-        dateSet.add(asg.dueDate);
+        upcomingDateSet.add(asg.dueDate);
       }
     });
 
-    const sortedDateStrs = Array.from(dateSet).sort((a, b) => a.localeCompare(b));
+    const sortedUpcomingDates = Array.from(upcomingDateSet).sort((a, b) => a.localeCompare(b));
+    const sortedPastDates = Array.from(pastDateSet).sort((a, b) => a.localeCompare(b));
 
-    // 2. Schedule Calendar — STRICTLY ordered earliest date -> latest date, and tasks sorted by time & due date
+    const buildDayCard = (dateStr) => {
+      const date = parseLocalDateStr(dateStr);
+      if (!date) return null;
+      const dayOfWeek = date.getDay();
+      const isToday = dateStr === todayStr;
+      const isPast = dateStr < todayStr;
+      const diffDays = Math.round((date - today) / 86400000);
+      const dayName = date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: date.getFullYear() !== today.getFullYear() ? 'numeric' : undefined });
+
+      const dayEC = constraints
+        .filter(c => Number(c.dayOfWeek) === dayOfWeek)
+        .sort((a, b) => timeStrToMinutes(a.startTime) - timeStrToMinutes(b.startTime));
+
+      const scheduledTasks = allTasks
+        .filter(t => t.scheduledDate === dateStr)
+        .sort(compareScheduleTasks);
+
+      const dueOnThisDate = assignments
+        .filter(a => a.dueDate === dateStr)
+        .sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+
+      const dayCard = document.createElement('div');
+      dayCard.className = `p-4 rounded-xl border space-y-2.5 shadow-xs ${
+        isToday
+          ? 'bg-indigo-50/30 border-indigo-300 ring-1 ring-indigo-200'
+          : isPast
+          ? 'bg-amber-50/30 border-amber-200'
+          : 'bg-white border-slate-200'
+      }`;
+
+      const dayBadge = isToday
+        ? '<span class="text-[10px] bg-indigo-600 text-white px-2 py-0.5 rounded-full font-bold">Today</span>'
+        : diffDays === 1
+        ? '<span class="text-[10px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200 font-semibold">Tomorrow</span>'
+        : isPast
+        ? '<span class="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full border border-amber-200 font-semibold">Past Due</span>'
+        : '';
+
+      const ecTags = dayEC.map(c => `
+        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] bg-white border border-slate-200 text-slate-700">
+          <i data-lucide="activity" class="w-3 h-3 text-amber-500 mr-1"></i>
+          ${escapeHtml(c.name)} (${format12Hour(c.startTime)}–${format12Hour(c.endTime)})
+        </span>
+      `).join('');
+
+      const dueTags = dueOnThisDate.map(a => `
+        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] bg-rose-50 border border-rose-200 text-rose-700 font-semibold">
+          <i data-lucide="flag" class="w-3 h-3 mr-1"></i>
+          Due: ${escapeHtml(a.title)}
+        </span>
+      `).join('');
+
+      let taskBars = '';
+      if (scheduledTasks.length === 0) {
+        taskBars = `<div class="text-[11px] text-slate-400 italic py-1">No homework scheduled. Free study / restful evening.</div>`;
+      } else {
+        taskBars = scheduledTasks.map(t => `
+          <div class="flex items-center justify-between p-2.5 rounded-lg bg-white border border-slate-200 text-xs shadow-sm gap-2">
+            <div class="flex items-center space-x-2.5 min-w-0 flex-1">
+              <button type="button" class="btn-check-task w-5 h-5 rounded-md border border-slate-300 hover:border-indigo-600 flex items-center justify-center transition shrink-0 ${t.completed ? 'bg-indigo-600 border-indigo-600 text-white' : 'text-transparent'}"
+                data-asg="${t.assignmentId}" data-task="${t.id}" title="${t.completed ? 'Mark incomplete' : 'Mark complete (+30 XP)'}">
+                <i data-lucide="check" class="w-3 h-3"></i>
+              </button>
+              <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded badge-${t.subject || 'general'} shrink-0">${escapeHtml(t.subject || 'task')}</span>
+              <div class="min-w-0 flex-1">
+                <div class="font-medium text-slate-800 truncate ${t.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</div>
+                <div class="text-[10px] text-slate-400 truncate">${escapeHtml(t.assignmentTitle)} • Due ${t.dueDate || 'TBD'}</div>
+              </div>
+              <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded load-${t.cognitiveLoad} shrink-0">${t.cognitiveLoad}</span>
+            </div>
+            <div class="text-[10px] text-slate-500 font-mono shrink-0 ml-2">
+              ${t.scheduledSlot ? formatSlot12Hour(t.scheduledSlot) : `${t.durationMinutes}m`}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      dayCard.innerHTML = `
+        <div class="flex items-center justify-between pb-2 border-b border-slate-200/80">
+          <div class="flex items-center flex-wrap gap-2">
+            <span class="text-xs font-bold text-slate-800">${dayName}</span>
+            ${dayBadge}
+          </div>
+          <div class="text-[11px] text-amber-800 flex items-center space-x-1 font-medium">
+            <i data-lucide="moon" class="w-3.5 h-3.5 text-amber-500"></i>
+            <span>Hard Stop: ${format12Hour(profile.targetBedtime)}</span>
+          </div>
+        </div>
+        ${(ecTags || dueTags) ? `<div class="flex flex-wrap gap-1.5">${ecTags}${dueTags}</div>` : ''}
+        <div class="space-y-1.5">${taskBars}</div>
+      `;
+      return dayCard;
+    };
+
+    // 2. Schedule Calendar — Starts cleanly at Today -> Upcoming (earliest date first), with Past Due tucked in a collapsible drawer
     const calContainer = document.getElementById('calendar-days-container');
     if (calContainer) {
       calContainer.innerHTML = '';
 
-      sortedDateStrs.forEach(dateStr => {
-        const date = parseLocalDateStr(dateStr);
-        if (!date) return;
-        const dayOfWeek = date.getDay();
-        const isToday = dateStr === todayStr;
-        const isPast = dateStr < todayStr;
-        const diffDays = Math.round((date - today) / 86400000);
-        const dayName = date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: date.getFullYear() !== today.getFullYear() ? 'numeric' : undefined });
-
-        // Commitments for this weekday sorted chronologically by startTime
-        const dayEC = constraints
-          .filter(c => Number(c.dayOfWeek) === dayOfWeek)
-          .sort((a, b) => timeStrToMinutes(a.startTime) - timeStrToMinutes(b.startTime));
-
-        // Tasks scheduled on this exact date, sorted chronologically by time & due date (NEVER insertion order)
-        const scheduledTasks = allTasks
-          .filter(t => t.scheduledDate === dateStr)
-          .sort(compareScheduleTasks);
-
-        // Assignments due on this exact date, sorted alphabetically by title
-        const dueOnThisDate = assignments
-          .filter(a => a.dueDate === dateStr)
-          .sort((a, b) => (a.title || '').localeCompare(b.title || ''));
-
-        const dayCard = document.createElement('div');
-        dayCard.className = `p-4 rounded-xl border space-y-2.5 shadow-xs ${
-          isToday
-            ? 'bg-indigo-50/30 border-indigo-300 ring-1 ring-indigo-200'
-            : isPast
-            ? 'bg-amber-50/30 border-amber-200'
-            : 'bg-white border-slate-200'
-        }`;
-
-        const dayBadge = isToday
-          ? '<span class="text-[10px] bg-indigo-600 text-white px-2 py-0.5 rounded-full font-bold">Today</span>'
-          : diffDays === 1
-          ? '<span class="text-[10px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200 font-semibold">Tomorrow</span>'
-          : isPast
-          ? '<span class="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full border border-amber-200 font-semibold">Past Due / Carryover</span>'
-          : '';
-
-        const ecTags = dayEC.map(c => `
-          <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] bg-white border border-slate-200 text-slate-700">
-            <i data-lucide="activity" class="w-3 h-3 text-amber-500 mr-1"></i>
-            ${escapeHtml(c.name)} (${format12Hour(c.startTime)}–${format12Hour(c.endTime)})
-          </span>
-        `).join('');
-
-        const dueTags = dueOnThisDate.map(a => `
-          <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] bg-rose-50 border border-rose-200 text-rose-700 font-semibold">
-            <i data-lucide="flag" class="w-3 h-3 mr-1"></i>
-            Due: ${escapeHtml(a.title)}
-          </span>
-        `).join('');
-
-        let taskBars = '';
-        if (scheduledTasks.length === 0) {
-          taskBars = `<div class="text-[11px] text-slate-400 italic py-1">No homework scheduled. Free study / restful evening.</div>`;
-        } else {
-          taskBars = scheduledTasks.map(t => `
-            <div class="flex items-center justify-between p-2.5 rounded-lg bg-white border border-slate-200 text-xs shadow-sm gap-2">
-              <div class="flex items-center space-x-2.5 min-w-0 flex-1">
-                <button type="button" class="btn-check-task w-4.5 h-4.5 w-5 h-5 rounded-md border border-slate-300 hover:border-indigo-600 flex items-center justify-center transition shrink-0 ${t.completed ? 'bg-indigo-600 border-indigo-600 text-white' : 'text-transparent'}"
-                  data-asg="${t.assignmentId}" data-task="${t.id}" title="${t.completed ? 'Mark incomplete' : 'Mark complete (+30 XP)'}">
-                  <i data-lucide="check" class="w-3 h-3"></i>
-                </button>
-                <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded badge-${t.subject || 'general'} shrink-0">${escapeHtml(t.subject || 'task')}</span>
-                <div class="min-w-0 flex-1">
-                  <div class="font-medium text-slate-800 truncate ${t.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</div>
-                  <div class="text-[10px] text-slate-400 truncate">${escapeHtml(t.assignmentTitle)} • Due ${t.dueDate || 'TBD'}</div>
-                </div>
-                <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded load-${t.cognitiveLoad} shrink-0">${t.cognitiveLoad}</span>
-              </div>
-              <div class="text-[10px] text-slate-500 font-mono shrink-0 ml-2">
-                ${t.scheduledSlot ? formatSlot12Hour(t.scheduledSlot) : `${t.durationMinutes}m`}
-              </div>
-            </div>
-          `).join('');
-        }
-
-        dayCard.innerHTML = `
-          <div class="flex items-center justify-between pb-2 border-b border-slate-200/80">
-            <div class="flex items-center flex-wrap gap-2">
-              <span class="text-xs font-bold text-slate-800">${dayName}</span>
-              ${dayBadge}
-            </div>
-            <div class="text-[11px] text-amber-800 flex items-center space-x-1 font-medium">
-              <i data-lucide="moon" class="w-3.5 h-3.5 text-amber-500"></i>
-              <span>Hard Stop: ${format12Hour(profile.targetBedtime)}</span>
-            </div>
-          </div>
-          ${(ecTags || dueTags) ? `<div class="flex flex-wrap gap-1.5">${ecTags}${dueTags}</div>` : ''}
-          <div class="space-y-1.5">${taskBars}</div>
+      if (sortedPastDates.length > 0) {
+        const pastTaskCount = allTasks.filter(t => t.scheduledDate && t.scheduledDate < todayStr && !t.completed).length;
+        const pastDrawer = document.createElement('details');
+        pastDrawer.className = 'rounded-xl border border-amber-200 bg-amber-50/40 overflow-hidden';
+        pastDrawer.innerHTML = `
+          <summary class="px-4 py-3 cursor-pointer flex items-center justify-between text-xs font-bold text-amber-900 select-none hover:bg-amber-50 transition">
+            <span class="flex items-center space-x-2">
+              <i data-lucide="history" class="w-4 h-4 text-amber-600"></i>
+              <span>Earlier Unfinished Days (${sortedPastDates.length} day${sortedPastDates.length === 1 ? '' : 's'} • ${pastTaskCount} task${pastTaskCount === 1 ? '' : 's'})</span>
+            </span>
+            <span class="text-[11px] font-medium text-amber-700">Click to expand</span>
+          </summary>
+          <div class="past-days-list p-3 pt-1 space-y-3 border-t border-amber-200/70"></div>
         `;
+        const pastList = pastDrawer.querySelector('.past-days-list');
+        sortedPastDates.forEach(ds => {
+          const card = buildDayCard(ds);
+          if (card) pastList.appendChild(card);
+        });
+        calContainer.appendChild(pastDrawer);
+      }
 
-        calContainer.appendChild(dayCard);
+      sortedUpcomingDates.forEach(dateStr => {
+        const dayCard = buildDayCard(dateStr);
+        if (dayCard) calContainer.appendChild(dayCard);
       });
 
       bindTaskCheckButtons(calContainer);
@@ -1461,80 +1488,103 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    // Today's to-do tasks = tasks scheduled for today + any earlier incomplete carryover tasks, sorted chronologically
+    // Strictly separate TODAY'S tasks vs earlier unfinished carryover tasks
     const todayTasks = allTasks
-      .filter(t => t.scheduledDate === todayStr || (t.scheduledDate && t.scheduledDate < todayStr && !t.completed))
+      .filter(t => t.scheduledDate === todayStr)
+      .sort(compareScheduleTasks);
+
+    const carryoverTasks = allTasks
+      .filter(t => t.scheduledDate && t.scheduledDate < todayStr && !t.completed)
       .sort(compareScheduleTasks);
 
     const remainingToday = todayTasks.filter(t => !t.completed);
     const remainingTodayMins = remainingToday.reduce((sum, t) => sum + (t.durationMinutes || 0), 0);
 
     if (todaySummaryEl) {
+      const carryoverSuffix = carryoverTasks.length > 0 ? ` • ${carryoverTasks.length} earlier carryover` : '';
       todaySummaryEl.textContent = remainingToday.length === 0
-        ? `All caught up for today! • Hard Stop ${format12Hour(profile.targetBedtime)}`
-        : `${remainingToday.length} task${remainingToday.length === 1 ? '' : 's'} to do • ${remainingTodayMins} mins • Hard Stop ${format12Hour(profile.targetBedtime)}`;
+        ? `0 tasks scheduled today${carryoverSuffix} • Hard Stop ${format12Hour(profile.targetBedtime)}`
+        : `${remainingToday.length} task${remainingToday.length === 1 ? '' : 's'} today (${remainingTodayMins} mins)${carryoverSuffix} • Hard Stop ${format12Hour(profile.targetBedtime)}`;
     }
+
+    const renderTodayTaskRow = (t, isCarryover = false) => {
+      const row = document.createElement('div');
+      row.className = `p-3.5 rounded-xl border flex items-center justify-between gap-3 transition ${
+        t.completed
+          ? 'bg-slate-50 border-slate-200 opacity-75'
+          : isCarryover
+          ? 'bg-amber-50/50 border-amber-200 shadow-xs'
+          : 'bg-white border-indigo-200/80 shadow-xs hover:border-indigo-400'
+      }`;
+
+      row.innerHTML = `
+        <div class="flex items-start space-x-3 min-w-0 flex-1">
+          <button type="button" class="btn-check-task mt-0.5 w-5 h-5 rounded-md border border-slate-300 hover:border-indigo-600 flex items-center justify-center transition shrink-0 ${t.completed ? 'bg-indigo-600 border-indigo-600 text-white' : 'text-transparent'}"
+            data-asg="${t.assignmentId}" data-task="${t.id}" title="${t.completed ? 'Mark incomplete' : 'Mark done (+30 XP)'}">
+            <i data-lucide="check" class="w-3.5 h-3.5"></i>
+          </button>
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex items-center flex-wrap gap-1.5">
+              <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded badge-${t.subject || 'general'}">${escapeHtml(t.subject || 'task')}</span>
+              <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded load-${t.cognitiveLoad}">${t.cognitiveLoad}</span>
+              ${isCarryover ? `<span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">From ${t.scheduledDate}</span>` : ''}
+              <span class="text-[10px] font-mono text-slate-500">${t.scheduledSlot ? formatSlot12Hour(t.scheduledSlot) : `${t.durationMinutes}m`}</span>
+            </div>
+            <div class="text-xs font-bold text-[#172033] ${t.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</div>
+            <div class="text-[11px] text-slate-500 truncate">${escapeHtml(t.assignmentTitle)} • Due ${t.dueDate || 'TBD'} • ${t.durationMinutes} mins</div>
+          </div>
+        </div>
+        <div class="shrink-0">
+          <span class="text-[10px] font-bold px-2 py-1 rounded-lg ${t.completed ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-50 text-indigo-700 border border-indigo-100'}">
+            ${t.completed ? 'Done ✓' : `${t.durationMinutes}m`}
+          </span>
+        </div>
+      `;
+      return row;
+    };
 
     if (todayListEl) {
       todayListEl.innerHTML = '';
+
       if (todayTasks.length === 0) {
-        // Find the next upcoming incomplete task by date so student knows what's ahead
         const nextUpcoming = allTasks
           .filter(t => !t.completed && t.scheduledDate && t.scheduledDate > todayStr)
           .sort(compareScheduleTasks)[0];
 
-        todayListEl.innerHTML = `
-          <div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-3">
-            <div class="space-y-0.5">
-              <div class="font-bold">🎉 Nothing scheduled on your plate for today!</div>
-              <div class="text-[11px] text-emerald-800">
-                ${nextUpcoming
-                  ? `Next up on <strong>${parseLocalDateStr(nextUpcoming.scheduledDate).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</strong>: ${escapeHtml(nextUpcoming.title)} (${escapeHtml(nextUpcoming.assignmentTitle)}).`
-                  : 'Add an assignment in the Assignments tab whenever you have new homework to schedule.'}
-              </div>
-            </div>
+        const emptyBox = document.createElement('div');
+        emptyBox.className = 'p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900 space-y-0.5';
+        emptyBox.innerHTML = `
+          <div class="font-bold">🎉 Nothing new scheduled on your plate for today (${today.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })})!</div>
+          <div class="text-[11px] text-emerald-800">
+            ${nextUpcoming
+              ? `Next upcoming task on <strong>${parseLocalDateStr(nextUpcoming.scheduledDate).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</strong>: ${escapeHtml(nextUpcoming.title)} (${escapeHtml(nextUpcoming.assignmentTitle)}).`
+              : 'Add an assignment in the Assignments tab whenever you have new homework to schedule.'}
           </div>
         `;
+        todayListEl.appendChild(emptyBox);
       } else {
-        todayTasks.forEach(t => {
-          const isCarryover = t.scheduledDate && t.scheduledDate < todayStr;
-          const row = document.createElement('div');
-          row.className = `p-3.5 rounded-xl border flex items-center justify-between gap-3 transition ${
-            t.completed
-              ? 'bg-slate-50 border-slate-200 opacity-75'
-              : isCarryover
-              ? 'bg-amber-50/50 border-amber-300 shadow-xs'
-              : 'bg-white border-indigo-200/80 shadow-xs hover:border-indigo-400'
-          }`;
-
-          row.innerHTML = `
-            <div class="flex items-start space-x-3 min-w-0 flex-1">
-              <button type="button" class="btn-check-task mt-0.5 w-5 h-5 rounded-md border border-slate-300 hover:border-indigo-600 flex items-center justify-center transition shrink-0 ${t.completed ? 'bg-indigo-600 border-indigo-600 text-white' : 'text-transparent'}"
-                data-asg="${t.assignmentId}" data-task="${t.id}" title="${t.completed ? 'Mark incomplete' : 'Mark done (+30 XP)'}">
-                <i data-lucide="check" class="w-3.5 h-3.5"></i>
-              </button>
-              <div class="min-w-0 flex-1 space-y-1">
-                <div class="flex items-center flex-wrap gap-1.5">
-                  <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded badge-${t.subject || 'general'}">${escapeHtml(t.subject || 'task')}</span>
-                  <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded load-${t.cognitiveLoad}">${t.cognitiveLoad}</span>
-                  ${isCarryover ? `<span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">Carryover from ${t.scheduledDate}</span>` : ''}
-                  <span class="text-[10px] font-mono text-slate-500">${t.scheduledSlot ? formatSlot12Hour(t.scheduledSlot) : `${t.durationMinutes}m`}</span>
-                </div>
-                <div class="text-xs font-bold text-[#172033] ${t.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</div>
-                <div class="text-[11px] text-slate-500 truncate">${escapeHtml(t.assignmentTitle)} • Due ${t.dueDate || 'TBD'} • ${t.durationMinutes} mins</div>
-              </div>
-            </div>
-            <div class="shrink-0">
-              <span class="text-[10px] font-bold px-2 py-1 rounded-lg ${t.completed ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-50 text-indigo-700 border border-indigo-100'}">
-                ${t.completed ? 'Done ✓' : `${t.durationMinutes}m`}
-              </span>
-            </div>
-          `;
-          todayListEl.appendChild(row);
-        });
-
-        bindTaskCheckButtons(todayListEl);
+        todayTasks.forEach(t => todayListEl.appendChild(renderTodayTaskRow(t, false)));
       }
+
+      if (carryoverTasks.length > 0) {
+        const carryoverDrawer = document.createElement('details');
+        carryoverDrawer.className = 'mt-2 rounded-xl border border-amber-200 bg-amber-50/30 overflow-hidden';
+        carryoverDrawer.innerHTML = `
+          <summary class="px-3.5 py-2.5 cursor-pointer flex items-center justify-between text-xs font-bold text-amber-900 select-none hover:bg-amber-50 transition">
+            <span class="flex items-center space-x-1.5">
+              <i data-lucide="alert-circle" class="w-3.5 h-3.5 text-amber-600"></i>
+              <span>Earlier Unfinished / Carryover Tasks (${carryoverTasks.length}) — Ordered by Date</span>
+            </span>
+            <span class="text-[11px] font-medium text-amber-700">Click to expand</span>
+          </summary>
+          <div class="carryover-list p-3 pt-1 space-y-2 border-t border-amber-200/70"></div>
+        `;
+        const cList = carryoverDrawer.querySelector('.carryover-list');
+        carryoverTasks.forEach(t => cList.appendChild(renderTodayTaskRow(t, true)));
+        todayListEl.appendChild(carryoverDrawer);
+      }
+
+      bindTaskCheckButtons(todayListEl);
     }
 
     // Update plain-language scheduling summary
