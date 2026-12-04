@@ -1217,6 +1217,25 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   let lastRenderedScheduleDate = toLocalDateStr(new Date());
+  let scheduleExtendedMode = false;
+  let todayExtendedOpen = true;
+
+  const btnToggleCalendarExtended = document.getElementById('btn-toggle-calendar-extended');
+  const btnToggleTodayExtended = document.getElementById('btn-toggle-today-extended');
+
+  if (btnToggleCalendarExtended) {
+    btnToggleCalendarExtended.addEventListener('click', () => {
+      scheduleExtendedMode = !scheduleExtendedMode;
+      renderPlannerView();
+    });
+  }
+
+  if (btnToggleTodayExtended) {
+    btnToggleTodayExtended.addEventListener('click', () => {
+      todayExtendedOpen = !todayExtendedOpen;
+      renderPlannerView();
+    });
+  }
 
   function renderPlannerView() {
     const profile = window.scholarStorage.getProfile();
@@ -1370,28 +1389,59 @@ document.addEventListener('DOMContentLoaded', () => {
         </span>
       `).join('');
 
-      const dueTags = dueOnThisDate.map(a => `
-        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] bg-rose-50 border border-rose-200 text-rose-700 font-semibold">
-          <i data-lucide="flag" class="w-3 h-3 mr-1.5 shrink-0"></i>
-          <span>Due: ${escapeHtml(a.title)}</span>
-        </span>
-      `).join('');
+      const dueCardsHtml = dueOnThisDate.map(a => {
+        const subs = a.subtasks || [];
+        const doneCount = subs.filter(s => s.completed).length;
+        const allDone = subs.length > 0 && doneCount === subs.length;
+        const subItemsHtml = subs.map(s => `
+          <div class="flex items-start justify-between p-2 rounded-lg bg-white border border-slate-200/90 text-xs gap-2">
+            <div class="flex items-start space-x-2 min-w-0 flex-1">
+              <button type="button" class="btn-check-task mt-0.5 w-4.5 h-4.5 w-5 h-5 rounded-md border border-slate-300 hover:border-indigo-600 flex items-center justify-center transition shrink-0 ${s.completed ? 'bg-indigo-600 border-indigo-600 text-white' : 'text-transparent'}"
+                data-asg="${a.id}" data-task="${s.id}" title="${s.completed ? 'Mark incomplete' : 'Mark complete (+30 XP)'}">
+                <i data-lucide="check" class="w-3 h-3"></i>
+              </button>
+              <div class="min-w-0 flex-1">
+                <div class="font-medium text-slate-800 ${s.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(s.title)}</div>
+                ${scheduleExtendedMode && s.description ? `<div class="text-[10px] text-slate-500 mt-0.5 leading-relaxed">${escapeHtml(s.description)}</div>` : ''}
+              </div>
+            </div>
+            <span class="text-[10px] font-mono text-slate-400 shrink-0">${s.durationMinutes || 15}m</span>
+          </div>
+        `).join('');
+
+        return `
+          <details class="rounded-lg border ${allDone ? 'bg-emerald-50/50 border-emerald-200' : 'bg-rose-50/40 border-rose-200'} overflow-hidden" ${scheduleExtendedMode ? 'open' : ''}>
+            <summary class="px-3 py-2 cursor-pointer flex items-center justify-between gap-2 text-[11px] font-semibold ${allDone ? 'text-emerald-800' : 'text-rose-800'} select-none hover:bg-white/50 transition">
+              <span class="flex items-center space-x-1.5 min-w-0">
+                <i data-lucide="${allDone ? 'check-circle-2' : 'flag'}" class="w-3.5 h-3.5 shrink-0"></i>
+                <span class="truncate">Due: ${escapeHtml(a.title)}</span>
+                <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded badge-${a.subject || 'general'} shrink-0">${escapeHtml(a.subject || 'task')}</span>
+              </span>
+              <span class="text-[10px] font-mono shrink-0 ${allDone ? 'text-emerald-700' : 'text-rose-700'}">${doneCount}/${subs.length} checked ▾</span>
+            </summary>
+            <div class="p-2.5 pt-1 space-y-1.5 border-t ${allDone ? 'border-emerald-200/70' : 'border-rose-200/70'}">
+              ${subItemsHtml || '<div class="text-[11px] text-slate-400 italic px-1">No micro-tasks for this assignment.</div>'}
+            </div>
+          </details>
+        `;
+      }).join('');
 
       let taskRowsHtml = '';
       if (scheduledTasks.length > 0) {
         taskRowsHtml = `
           <div class="space-y-1.5">
             ${scheduledTasks.map(t => `
-              <div class="flex items-center justify-between p-2.5 rounded-lg bg-white border border-slate-200 text-xs shadow-2xs gap-2">
-                <div class="flex items-center space-x-2.5 min-w-0 flex-1">
-                  <button type="button" class="btn-check-task w-5 h-5 rounded-md border border-slate-300 hover:border-indigo-600 flex items-center justify-center transition shrink-0 ${t.completed ? 'bg-indigo-600 border-indigo-600 text-white' : 'text-transparent'}"
+              <div class="flex items-start justify-between p-2.5 rounded-lg bg-white border border-slate-200 text-xs shadow-2xs gap-2">
+                <div class="flex items-start space-x-2.5 min-w-0 flex-1">
+                  <button type="button" class="btn-check-task mt-0.5 w-5 h-5 rounded-md border border-slate-300 hover:border-indigo-600 flex items-center justify-center transition shrink-0 ${t.completed ? 'bg-indigo-600 border-indigo-600 text-white' : 'text-transparent'}"
                     data-asg="${t.assignmentId}" data-task="${t.id}" title="${t.completed ? 'Mark incomplete' : 'Mark complete (+30 XP)'}">
                     <i data-lucide="check" class="w-3 h-3"></i>
                   </button>
-                  <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded badge-${t.subject || 'general'} shrink-0">${escapeHtml(t.subject || 'task')}</span>
+                  <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded badge-${t.subject || 'general'} shrink-0 mt-0.5">${escapeHtml(t.subject || 'task')}</span>
                   <div class="min-w-0 flex-1">
-                    <div class="font-semibold text-slate-800 truncate ${t.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</div>
+                    <div class="font-semibold text-slate-800 ${t.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</div>
                     <div class="text-[10px] text-slate-400 truncate">${escapeHtml(t.assignmentTitle)} • Due ${t.dueDate || 'TBD'}</div>
+                    ${scheduleExtendedMode && t.description ? `<div class="text-[11px] text-slate-600 mt-1 leading-relaxed">${escapeHtml(t.description)}</div>` : ''}
                   </div>
                   <span class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded load-${t.cognitiveLoad} shrink-0">${t.cognitiveLoad}</span>
                 </div>
@@ -1402,9 +1452,9 @@ document.addEventListener('DOMContentLoaded', () => {
             `).join('')}
           </div>
         `;
-      } else if (!ecTags && !dueTags) {
+      } else if (!ecTags && !dueCardsHtml) {
         taskRowsHtml = `<div class="text-xs text-slate-400 italic py-1">Nothing scheduled — free evening.</div>`;
-      } else {
+      } else if (!dueCardsHtml) {
         taskRowsHtml = `<div class="text-[11px] text-slate-400 italic">No homework tasks scheduled for this day.</div>`;
       }
 
@@ -1426,12 +1476,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
         <!-- Right Column: What There Is to Do -->
         <div class="sm:col-span-9 space-y-2 min-w-0">
-          ${(ecTags || dueTags) ? `<div class="flex flex-wrap gap-1.5">${ecTags}${dueTags}</div>` : ''}
+          ${ecTags ? `<div class="flex flex-wrap gap-1.5">${ecTags}</div>` : ''}
+          ${dueCardsHtml ? `<div class="space-y-1.5">${dueCardsHtml}</div>` : ''}
           ${taskRowsHtml}
         </div>
       `;
       return row;
     };
+
+    // Sync Extended View toggle button labels
+    const calExtLabel = document.getElementById('calendar-extended-label');
+    if (calExtLabel) calExtLabel.textContent = scheduleExtendedMode ? 'Collapse Extended Tasks' : 'Expand All Tasks';
+    const todayExtLabel = document.getElementById('today-extended-label');
+    if (todayExtLabel) todayExtLabel.textContent = todayExtendedOpen ? 'Hide Extended Checklist' : 'Show Extended Checklist';
 
     // 2. Schedule Calendar — Row 1 ALWAYS starts with Today, followed chronologically by each upcoming day
     const calContainer = document.getElementById('calendar-days-container');
@@ -1448,13 +1505,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const pastTaskCount = allTasks.filter(t => t.scheduledDate && t.scheduledDate < todayStr && !t.completed).length;
         const pastDrawer = document.createElement('details');
         pastDrawer.className = 'bg-amber-50/35';
+        if (scheduleExtendedMode) pastDrawer.open = true;
         pastDrawer.innerHTML = `
           <summary class="px-6 py-3 cursor-pointer flex items-center justify-between text-xs font-bold text-amber-900 select-none hover:bg-amber-50/80 transition">
             <span class="flex items-center space-x-2">
               <i data-lucide="history" class="w-4 h-4 text-amber-600"></i>
               <span>Earlier Unfinished Days (${sortedPastDates.length} day${sortedPastDates.length === 1 ? '' : 's'} • ${pastTaskCount} task${pastTaskCount === 1 ? '' : 's'})</span>
             </span>
-            <span class="text-[11px] font-medium text-amber-700">Click to expand</span>
+            <span class="text-[11px] font-medium text-amber-700">Click to expand &amp; check off</span>
           </summary>
           <div class="past-days-list divide-y divide-amber-200/70 border-t border-amber-200/70"></div>
         `;
@@ -1589,13 +1647,19 @@ document.addEventListener('DOMContentLoaded', () => {
       if (carryoverTasks.length > 0) {
         const carryoverDrawer = document.createElement('details');
         carryoverDrawer.className = 'mt-2 rounded-xl border border-amber-200 bg-amber-50/30 overflow-hidden';
+        if (todayExtendedOpen) carryoverDrawer.open = true;
+        carryoverDrawer.addEventListener('toggle', () => {
+          todayExtendedOpen = carryoverDrawer.open;
+          const lbl = document.getElementById('today-extended-label');
+          if (lbl) lbl.textContent = todayExtendedOpen ? 'Hide Extended Checklist' : 'Show Extended Checklist';
+        });
         carryoverDrawer.innerHTML = `
           <summary class="px-3.5 py-2.5 cursor-pointer flex items-center justify-between text-xs font-bold text-amber-900 select-none hover:bg-amber-50 transition">
             <span class="flex items-center space-x-1.5">
-              <i data-lucide="alert-circle" class="w-3.5 h-3.5 text-amber-600"></i>
-              <span>Earlier Unfinished / Carryover Tasks (${carryoverTasks.length}) — Ordered by Date</span>
+              <i data-lucide="list-checks" class="w-3.5 h-3.5 text-amber-600"></i>
+              <span>Extended Task Checklist — Earlier Unfinished Tasks (${carryoverTasks.length}) Ordered by Date</span>
             </span>
-            <span class="text-[11px] font-medium text-amber-700">Click to expand</span>
+            <span class="text-[11px] font-medium text-amber-700">Check off tasks (+30 XP each)</span>
           </summary>
           <div class="carryover-list p-3 pt-1 space-y-2 border-t border-amber-200/70"></div>
         `;
