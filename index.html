@@ -1004,21 +1004,27 @@
           </div>
         </div>
 
-        <!-- Chronological Calendar Schedule -->
-        <div class="saas-card p-6 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+        <!-- Chronological Row-Based Schedule Calendar (Starts with Today on Row 1) -->
+        <div class="saas-card overflow-hidden">
+          <div class="px-6 py-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-white">
             <div class="flex items-center space-x-2">
               <i data-lucide="calendar-range" class="w-4 h-4 text-indigo-600"></i>
-              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Schedule Calendar (Sorted by Date)</h3>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Weekly Schedule (By Day — Starting Today)</h3>
             </div>
             <div class="flex items-center space-x-1.5 text-xs text-emerald-700 font-medium">
-              <i data-lucide="shield-check" class="w-4 h-4"></i>
-              <span>Earliest Date First • Bedtime Defended</span>
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Auto-updates daily • Bedtime Defended</span>
             </div>
           </div>
 
-          <div id="calendar-days-container" class="space-y-3.5">
-            <!-- Dynamically populated daily schedule bars ordered chronologically -->
+          <!-- Table Column Header -->
+          <div class="hidden sm:grid sm:grid-cols-12 bg-slate-50/90 border-b border-slate-200 px-6 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <div class="sm:col-span-3">Day &amp; Date</div>
+            <div class="sm:col-span-9">What There Is to Do</div>
+          </div>
+
+          <div id="calendar-days-container" class="divide-y divide-slate-200">
+            <!-- Dynamically populated chronological day rows starting with Today -->
           </div>
         </div>
 
@@ -1741,10 +1747,10 @@
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
 
   <!-- SCRIPTS -->
-  <script src="js/audio.js?v=20261204b"></script>
-  <script src="js/storage.js?v=20261204b"></script>
-  <script src="js/agents.js?v=20261204b"></script>
-  <script src="js/app.js?v=20261204b"></script>
+  <script src="js/audio.js?v=20261204c"></script>
+  <script src="js/storage.js?v=20261204c"></script>
+  <script src="js/agents.js?v=20261204c"></script>
+  <script src="js/app.js?v=20261204c"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       lucide.createIcons();
