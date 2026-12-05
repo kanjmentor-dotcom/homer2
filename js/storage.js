@@ -149,7 +149,7 @@ const DEFAULT_FLASHCARD_SETS = [
         back: 'NH₄⁺ (+1 charge). Ammonium is the most common positively charged polyatomic cation and is the conjugate acid of ammonia (NH₃).',
         retrievalPrompt: 'What is the chemical formula and charge of the Ammonium ion?',
         mechanisticExplanation: 'NH₄⁺ (+1 charge). Ammonium is the most common positively charged polyatomic cation and is the conjugate acid of ammonia (NH₃).',
-        keyTerm: 'Ammonium (NH₄⁺)',
+        keyTerm: 'Ammonium',
         difficulty: 'easy',
         hint: 'It is the only common positive polyatomic ion, formed by adding H⁺ to ammonia.',
         masteryLevel: 0
@@ -160,7 +160,7 @@ const DEFAULT_FLASHCARD_SETS = [
         back: 'OH⁻ (-1 charge). Hydroxide is the defining anion of strong Arrhenius bases such as NaOH and KOH.',
         retrievalPrompt: 'What is the chemical formula and charge of the Hydroxide ion?',
         mechanisticExplanation: 'OH⁻ (-1 charge). Hydroxide is the defining anion of strong Arrhenius bases such as NaOH and KOH.',
-        keyTerm: 'Hydroxide (OH⁻)',
+        keyTerm: 'Hydroxide',
         difficulty: 'easy',
         hint: 'Think of water (H₂O) missing one H⁺ proton.',
         masteryLevel: 0
@@ -204,7 +204,7 @@ const DEFAULT_FLASHCARD_SETS = [
         back: 'Phosphate is PO₄³⁻ (-3 charge). Adding one H⁺ forms hydrogen phosphate (HPO₄²⁻), and adding two forms dihydrogen phosphate (H₂PO₄⁻).',
         retrievalPrompt: 'What is the chemical formula and charge of Phosphate, and what happens when one or two H⁺ ions attach to it?',
         mechanisticExplanation: 'Phosphate is PO₄³⁻ (-3 charge). Adding one H⁺ forms hydrogen phosphate (HPO₄²⁻), and adding two forms dihydrogen phosphate (H₂PO₄⁻).',
-        keyTerm: 'Phosphate (PO₄³⁻)',
+        keyTerm: 'Phosphate',
         difficulty: 'medium',
         hint: 'Phosphorus with 4 oxygens and the largest common negative charge (-3).',
         masteryLevel: 0
@@ -215,7 +215,7 @@ const DEFAULT_FLASHCARD_SETS = [
         back: 'C₂H₃O₂⁻ or CH₃COO⁻ (-1 charge). Acetate is the conjugate base of acetic acid (HC₂H₃O₂), the weak acid in vinegar.',
         retrievalPrompt: 'What are the two standard ways to write the formula and charge of the Acetate ion?',
         mechanisticExplanation: 'C₂H₃O₂⁻ or CH₃COO⁻ (-1 charge). Acetate is the conjugate base of acetic acid (HC₂H₃O₂), the weak acid in vinegar.',
-        keyTerm: 'Acetate (C₂H₃O₂⁻)',
+        keyTerm: 'Acetate',
         difficulty: 'medium',
         hint: '2 carbons, 3 hydrogens, 2 oxygens, and a -1 charge.',
         masteryLevel: 0
@@ -226,7 +226,7 @@ const DEFAULT_FLASHCARD_SETS = [
         back: 'Perchlorate = ClO₄⁻, Chlorate = ClO₃⁻, Chlorite = ClO₂⁻, and Hypochlorite = ClO⁻. All four have a -1 charge and step down from 4 oxygens to 1.',
         retrievalPrompt: 'List the formulas and charges for the four chlorine oxyanions: Perchlorate, Chlorate, Chlorite, and Hypochlorite.',
         mechanisticExplanation: 'Perchlorate = ClO₄⁻, Chlorate = ClO₃⁻, Chlorite = ClO₂⁻, and Hypochlorite = ClO⁻. All four have a -1 charge and step down from 4 oxygens to 1.',
-        keyTerm: 'Chlorate Series (ClOₓ⁻)',
+        keyTerm: 'Chlorate Series',
         difficulty: 'hard',
         hint: 'Start at chlorate (ClO₃⁻); "per-" adds 1 O, "-ite" removes 1 O, "hypo-...-ite" removes 2 O.',
         masteryLevel: 0
@@ -237,7 +237,7 @@ const DEFAULT_FLASHCARD_SETS = [
         back: 'MnO₄⁻ (-1 charge). Manganese is in the +7 oxidation state, making permanganate a strong, deep-purple oxidizing agent used in redox titrations.',
         retrievalPrompt: 'What is the chemical formula and charge of the Permanganate ion?',
         mechanisticExplanation: 'MnO₄⁻ (-1 charge). Manganese is in the +7 oxidation state, making permanganate a strong, deep-purple oxidizing agent used in redox titrations.',
-        keyTerm: 'Permanganate (MnO₄⁻)',
+        keyTerm: 'Permanganate',
         difficulty: 'medium',
         hint: 'Manganese (Mn) with 4 oxygens and a -1 charge.',
         masteryLevel: 0
@@ -259,7 +259,7 @@ const DEFAULT_FLASHCARD_SETS = [
         back: 'CN⁻ (-1 charge). Cyanide consists of a carbon atom triple-bonded to a nitrogen atom and acts as a strong-field ligand.',
         retrievalPrompt: 'What is the chemical formula and charge of the Cyanide ion?',
         mechanisticExplanation: 'CN⁻ (-1 charge). Cyanide consists of a carbon atom triple-bonded to a nitrogen atom and acts as a strong-field ligand.',
-        keyTerm: 'Cyanide (CN⁻)',
+        keyTerm: 'Cyanide',
         difficulty: 'easy',
         hint: 'One carbon and one nitrogen with a -1 charge.',
         masteryLevel: 0
@@ -270,7 +270,7 @@ const DEFAULT_FLASHCARD_SETS = [
         back: 'O₂²⁻ (-2 total charge). Because two oxygen atoms share a -2 charge (as in H₂O₂), each oxygen has an oxidation state of -1 instead of the usual -2.',
         retrievalPrompt: 'What is the chemical formula and charge of the Peroxide ion, and what is each oxygen\'s oxidation state?',
         mechanisticExplanation: 'O₂²⁻ (-2 total charge). Because two oxygen atoms share a -2 charge (as in H₂O₂), each oxygen has an oxidation state of -1 instead of the usual -2.',
-        keyTerm: 'Peroxide (O₂²⁻)',
+        keyTerm: 'Peroxide',
         difficulty: 'hard',
         hint: 'Think of hydrogen peroxide (H₂O₂) after removing both H⁺ ions.',
         masteryLevel: 0
@@ -1152,12 +1152,26 @@ class StorageManager {
         const dismissed = new Set(this.getDismissedDefaultSetIds());
         const existingIds = new Set(sets.map(s => s.id));
         const missingDefaults = DEFAULT_FLASHCARD_SETS.filter(d => !existingIds.has(d.id) && !dismissed.has(d.id));
-        if (missingDefaults.length > 0) {
-          const merged = [...missingDefaults, ...sets];
+        let changed = missingDefaults.length > 0;
+        let merged = missingDefaults.length > 0 ? [...missingDefaults, ...sets] : sets;
+        // Clean formula spoilers out of Polyatomic Ions front keyTerm badges if already cached
+        merged = merged.map(s => {
+          if (s.id === 'fcset-polyatomic-ions' && Array.isArray(s.cards)) {
+            const cleanedCards = s.cards.map(c => {
+              if (c.keyTerm && /\([^)]+\)$/.test(c.keyTerm)) {
+                changed = true;
+                return { ...c, keyTerm: c.keyTerm.replace(/\s*\([^)]+\)$/, '') };
+              }
+              return c;
+            });
+            return { ...s, cards: cleanedCards };
+          }
+          return s;
+        });
+        if (changed) {
           this.saveFlashcardSets(merged);
-          return merged;
         }
-        return sets;
+        return merged;
       }
       return DEFAULT_FLASHCARD_SETS;
     } catch (e) {
