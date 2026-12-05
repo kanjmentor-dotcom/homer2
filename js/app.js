@@ -1811,7 +1811,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const subjectDisplayNames = {
     apush: 'AP U.S. History',
-    history: 'AP U.S. History',
+    history: 'AP World History',
     bio: 'AP Biology',
     math: 'AP Calculus / Mathematics',
     lit: 'AP English Literature',
@@ -1894,20 +1894,54 @@ document.addEventListener('DOMContentLoaded', () => {
     fcGenTopic.addEventListener('input', updateFlashcardGenerateBtnState);
   }
 
+  const btnFcPresetPoly = document.getElementById('btn-fc-preset-poly');
+  const btnFcPresetWw2 = document.getElementById('btn-fc-preset-ww2');
+
+  function applyFlashcardExamplePreset({ subject, topic, keyTerms, count, level }) {
+    if (fcGenAssignment) fcGenAssignment.value = '';
+    if (fcGenSubject) fcGenSubject.value = subject;
+    if (fcGenTopic) fcGenTopic.value = topic;
+    if (fcGenKeyTerms) fcGenKeyTerms.value = keyTerms;
+    if (fcGenDetails) fcGenDetails.value = '';
+    if (fcGenCount) fcGenCount.value = String(count);
+    if (fcGenDifficulty) fcGenDifficulty.value = level || 'AP / Honors';
+    updateFlashcardGenerateBtnState();
+    if (fcGenTopic) fcGenTopic.focus();
+  }
+
+  if (btnFcPresetPoly) {
+    btnFcPresetPoly.addEventListener('click', () => {
+      applyFlashcardExamplePreset({
+        subject: 'chem',
+        topic: 'Polyatomic Ions & Formulas',
+        keyTerms: 'Ammonium, Hydroxide, Nitrate, Nitrite, Sulfate, Sulfite, Carbonate, Bicarbonate, Phosphate, Acetate, Chlorate, Permanganate',
+        count: 12,
+        level: 'AP / Honors'
+      });
+    });
+  }
+
+  if (btnFcPresetWw2) {
+    btnFcPresetWw2.addEventListener('click', () => {
+      applyFlashcardExamplePreset({
+        subject: 'history',
+        topic: 'World War II',
+        keyTerms: 'Invasion of Poland, Appeasement, Lend-Lease Act, Pearl Harbor, Battle of Midway, Stalingrad, D-Day, Holocaust, Korematsu v. U.S., Manhattan Project',
+        count: 10,
+        level: 'AP / Honors'
+      });
+    });
+  }
+
   if (btnFcTryExample) {
-    btnFcTryExample.textContent = 'Fill Example: Progressive Era (APUSH)';
     btnFcTryExample.addEventListener('click', () => {
-      if (fcGenAssignment) fcGenAssignment.value = '';
-      if (fcGenSubject) fcGenSubject.value = 'apush';
-      if (fcGenTopic) fcGenTopic.value = 'Progressive Era';
-      if (fcGenKeyTerms) {
-        fcGenKeyTerms.value = 'Muckrakers, Square Deal, 17th Amendment, Upton Sinclair, Pure Food and Drug Act, Triangle Shirtwaist Fire';
-      }
-      if (fcGenDetails) fcGenDetails.value = '';
-      if (fcGenCount) fcGenCount.value = '8';
-      if (fcGenDifficulty) fcGenDifficulty.value = 'AP / Honors';
-      updateFlashcardGenerateBtnState();
-      if (fcGenTopic) fcGenTopic.focus();
+      applyFlashcardExamplePreset({
+        subject: 'apush',
+        topic: 'Progressive Era',
+        keyTerms: 'Muckrakers, Square Deal, 17th Amendment, Upton Sinclair, Pure Food and Drug Act, Triangle Shirtwaist Fire',
+        count: 8,
+        level: 'AP / Honors'
+      });
     });
   }
 

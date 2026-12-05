@@ -1,4 +1,4 @@
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+﻿[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $port = 8080
 $prefix = "http://localhost:$port/"
 $root = if ($PSScriptRoot) { $PSScriptRoot } else { "C:\Users\Anand private\homer2" }
@@ -224,7 +224,7 @@ try {
                     continue
                 }
 
-                $sysPrompt = "You are an expert $subject teacher creating $level flashcards. Use only accurate, verifiable facts. Each card tests ONE concept. Fronts are specific questions, never vague ('Define X' is allowed only for key vocabulary). Backs are 1-3 sentences with the key fact, and for AP U.S. History include a date, person, or example. Cover every key term provided. Do not invent facts, quotes, or dates. If you are unsure of something, leave it out."
+                $sysPrompt = "You are an expert $subject teacher creating $level flashcards. Use only accurate, verifiable facts. Each card tests ONE concept. Fronts are specific questions, never vague ('Define X' is allowed only for key vocabulary). Backs are 1-3 sentences with the key fact; for History include a specific date, person, or event; for Chemistry/formulas include the exact chemical formula and ion charge using clean Unicode subscripts/superscripts (e.g., NH₄⁺, SO₄²⁻, PO₄³⁻). NEVER spoil the answer (such as a formula, charge, or date) inside the front keyTerm badge—keep keyTerm as the clean concept/ion name only. Provide a helpful clue in hint without giving away the exact answer. Cover every key term provided. Do not invent facts, quotes, or dates. If you are unsure of something, leave it out."
 
                 $termsLine = if ($keyTerms.Count -gt 0) {
                     "Key terms you MUST cover (at least one dedicated card per term): $($keyTerms -join ', ')."

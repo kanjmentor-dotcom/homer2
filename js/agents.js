@@ -2052,7 +2052,7 @@ Do NOT repeat these existing questions: ${check.valid.map(q => q.question).join(
     // 2. Direct browser-to-Gemini backup if /api/flashcards wasn't available but user saved a key in Settings
     if (validatedCards.length === 0 && apiKey) {
       try {
-        const systemPrompt = `You are an expert ${cleanSubjectLabel} teacher creating ${level} flashcards. Use only accurate, verifiable facts. Each card tests ONE concept. Fronts are specific questions, never vague ('Define X' is allowed only for key vocabulary). Backs are 1-3 sentences with the key fact, and for AP U.S. History include a date, person, or example. Cover every key term provided. Do not invent facts, quotes, or dates. If you are unsure of something, leave it out.`;
+        const systemPrompt = `You are an expert ${cleanSubjectLabel} teacher creating ${level} flashcards. Use only accurate, verifiable facts. Each card tests ONE concept. Fronts are specific questions, never vague ('Define X' is allowed only for key vocabulary). Backs are 1-3 sentences with the key fact; for History include a specific date, person, or event; for Chemistry/formulas include the exact chemical formula and ion charge using clean Unicode subscripts/superscripts (e.g., NH₄⁺, SO₄²⁻, PO₄³⁻). NEVER spoil the answer (such as a formula, charge, or date) inside the front keyTerm badge—keep keyTerm as the clean concept/ion name only. Provide a helpful clue in hint without giving away the exact answer. Cover every key term provided. Do not invent facts, quotes, or dates. If you are unsure of something, leave it out.`;
 
         const responseSchema = {
           type: 'OBJECT',
@@ -2128,7 +2128,8 @@ Do NOT repeat these existing questions: ${check.valid.map(q => q.question).join(
       const fallbackRaw = this.heuristicTopicFlashcards({
         subject,
         topic,
-        details: combinedContext || termsArr.join(', '),
+        details: combinedContext,
+        keyTerms: termsArr,
         count: targetCount,
         difficulty: level
       });
@@ -2306,11 +2307,48 @@ Do NOT repeat these existing questions: ${check.valid.map(q => q.question).join(
     return extracted;
   }
 
-  heuristicTopicFlashcards({ subject, topic, details = '', count = 10, difficulty = 'Intermediate' }) {
+  heuristicTopicFlashcards({ subject, topic, details = '', keyTerms = [], count = 10, difficulty = 'Intermediate' }) {
     const lowerTopic = (topic || '').toLowerCase();
     const lowerDetails = (details || '').toLowerCase();
+    const lowerTerms = (Array.isArray(keyTerms) ? keyTerms.join(' ') : String(keyTerms || '')).toLowerCase();
+    const lowerAll = `${lowerTopic} ${lowerDetails} ${lowerTerms}`;
     const lowerSub = (subject || '').toLowerCase();
     const cards = [];
+
+    const pushRichPool = (pool) => {
+      // Prioritize cards matching any user-requested key terms first!
+      const requested = (Array.isArray(keyTerms) ? keyTerms : [])
+        .map(t => String(t).trim().toLowerCase())
+        .filter(Boolean);
+      const ordered = requested.length > 0
+        ? [
+            ...pool.filter(item => {
+              const hay = `${item.keyTerm || ''} ${item.q || ''} ${item.a || ''}`.toLowerCase();
+              return requested.some(rt => hay.includes(rt));
+            }),
+            ...pool.filter(item => {
+              const hay = `${item.keyTerm || ''} ${item.q || ''} ${item.a || ''}`.toLowerCase();
+              return !requested.some(rt => hay.includes(rt));
+            })
+          ]
+        : pool;
+
+      ordered.forEach((item, idx) => {
+        if (cards.length < count) {
+          cards.push({
+            id: 'fc-h-' + Date.now() + '-' + (cards.length + 1) + '-' + idx,
+            front: item.q,
+            back: item.a,
+            retrievalPrompt: item.q,
+            mechanisticExplanation: item.a,
+            keyTerm: item.keyTerm || '',
+            difficulty: item.difficulty || 'medium',
+            hint: item.hint || '',
+            masteryLevel: 0
+          });
+        }
+      });
+    };
 
     // --- 0. PRIORITY: Extract flashcards directly from the user's own pasted information/notes ---
     const userNoteCards = this.extractCardsFromUserNotes(topic, details, count, difficulty);
@@ -2318,9 +2356,59 @@ Do NOT repeat these existing questions: ${check.valid.map(q => q.question).join(
       if (cards.length < count) cards.push(c);
     });
 
-    // If the user gave detailed notes that already produced >= 3 cards, check if we have enough
-    // (or if they only gave comma-separated keywords, fall through to enrich with domain knowledge)
-    const isShortKeywordList = details && !details.includes('.') && !details.includes(':') && details.split(',').length >= 2 && userNoteCards.length === 0;
+    const isShortKeywordList = (Array.isArray(keyTerms) && keyTerms.length > 0)
+      || (details && !details.includes('.') && !details.includes(':') && details.split(',').length >= 2 && userNoteCards.length === 0);
+
+    // --- 0.5. CHEMISTRY: Polyatomic Ions & Formulas (20 AP Chemistry verified cards, spoiler-free keyTerms) ---
+    const isPolyatomic = /(polyatomic|oxyanion|ion formula|ions formula|ammonium|hydroxide|nitrate|nitrite|sulfate|sulfite|carbonate|bicarbonate|phosphate|acetate|chlorate|perchlorate|permanganate|chromate|dichromate|cyanide|peroxide|oxalate)/i.test(lowerAll);
+    if (cards.length < count && isPolyatomic) {
+      const polyPool = [
+        { keyTerm: 'Ammonium', difficulty: 'easy', hint: 'The only common positive polyatomic ion; ammonia (NH₃) + H⁺.', q: 'What is the chemical formula and charge of the Ammonium ion?', a: 'NH₄⁺ (+1 charge). Ammonium is the most common positively charged polyatomic cation and is the conjugate acid of ammonia (NH₃).' },
+        { keyTerm: 'Hydroxide', difficulty: 'easy', hint: 'Water (H₂O) missing one H⁺ proton.', q: 'What is the chemical formula and charge of the Hydroxide ion?', a: 'OH⁻ (-1 charge). Hydroxide is the defining anion of strong Arrhenius bases such as NaOH and KOH.' },
+        { keyTerm: 'Nitrate', difficulty: 'easy', hint: 'Nitrogen with 3 oxygens and a -1 charge.', q: 'What is the chemical formula and charge of the Nitrate ion?', a: 'NO₃⁻ (-1 charge). Nitrate salts are universally soluble in water and feature three resonance structures around a central nitrogen atom.' },
+        { keyTerm: 'Nitrite', difficulty: 'easy', hint: 'One fewer oxygen atom than nitrate, same -1 charge.', q: 'What is the chemical formula and charge of the Nitrite ion?', a: 'NO₂⁻ (-1 charge). Like all "-ite" oxyanions, nitrite has one fewer oxygen atom than its "-ate" counterpart (NO₃⁻) while keeping the same charge.' },
+        { keyTerm: 'Sulfate', difficulty: 'easy', hint: 'Sulfur with 4 oxygens and a -2 charge.', q: 'What is the chemical formula and charge of the Sulfate ion?', a: 'SO₄²⁻ (-2 charge). Sulfate has tetrahedral geometry and is the conjugate base of the hydrogen sulfate ion (HSO₄⁻).' },
+        { keyTerm: 'Sulfite', difficulty: 'medium', hint: 'One fewer oxygen than sulfate, same -2 charge.', q: 'What is the chemical formula and charge of the Sulfite ion?', a: 'SO₃²⁻ (-2 charge). Sulfite has one fewer oxygen atom than sulfate (SO₄²⁻) and carries a lone pair on sulfur, giving it trigonal pyramidal geometry.' },
+        { keyTerm: 'Carbonate', difficulty: 'easy', hint: 'Carbon with 3 oxygens and a -2 charge.', q: 'What is the chemical formula and charge of the Carbonate ion?', a: 'CO₃²⁻ (-2 charge). Carbonate is a trigonal planar ion found in limestone (CaCO₃) and reacts with strong acids to release CO₂ gas.' },
+        { keyTerm: 'Bicarbonate', difficulty: 'medium', hint: 'Add one H⁺ to carbonate (CO₃²⁻) — charge increases by +1.', q: 'What is the chemical formula and charge of Bicarbonate (Hydrogen Carbonate)?', a: 'HCO₃⁻ (-1 charge). Adding one H⁺ to carbonate (CO₃²⁻) reduces the negative charge to -1; it acts as a vital pH buffer in human blood.' },
+        { keyTerm: 'Phosphate', difficulty: 'medium', hint: 'Phosphorus with 4 oxygens and the largest common negative charge (-3).', q: 'What is the chemical formula and charge of the Phosphate ion?', a: 'PO₄³⁻ (-3 charge). Phosphate forms the structural backbone of DNA/RNA and powers cellular energy transfer in ATP.' },
+        { keyTerm: 'Acetate', difficulty: 'medium', hint: '2 carbons, 3 hydrogens, 2 oxygens, and a -1 charge (from vinegar).', q: 'What are the two standard formulas and charge of the Acetate ion?', a: 'C₂H₃O₂⁻ or CH₃COO⁻ (-1 charge). Acetate is the conjugate base of acetic acid (HC₂H₃O₂), the weak acid in vinegar.' },
+        { keyTerm: 'Perchlorate', difficulty: 'hard', hint: '"Per-" means one MORE oxygen than chlorate (ClO₃⁻); still -1.', q: 'What is the chemical formula and charge of the Perchlorate ion?', a: 'ClO₄⁻ (-1 charge). Perchlorate is the most oxygen-rich chlorine oxyanion (4 oxygens) and is the conjugate base of strong acid HClO₄.' },
+        { keyTerm: 'Chlorate', difficulty: 'medium', hint: 'Base "-ate" ion of chlorine: 3 oxygens, -1 charge.', q: 'What is the chemical formula and charge of the Chlorate ion?', a: 'ClO₃⁻ (-1 charge). Chlorate is the reference "-ate" chlorine oxyanion used to derive perchlorate (ClO₄⁻), chlorite (ClO₂⁻), and hypochlorite (ClO⁻).' },
+        { keyTerm: 'Chlorite', difficulty: 'hard', hint: 'One fewer oxygen than chlorate (ClO₃⁻), same -1 charge.', q: 'What is the chemical formula and charge of the Chlorite ion?', a: 'ClO₂⁻ (-1 charge). Chlorite has two oxygen atoms and a -1 charge, sitting between chlorate (ClO₃⁻) and hypochlorite (ClO⁻).' },
+        { keyTerm: 'Hypochlorite', difficulty: 'hard', hint: '"Hypo-...-ite" means two fewer oxygens than chlorate (only 1 O); active ion in bleach.', q: 'What is the chemical formula and charge of the Hypochlorite ion?', a: 'ClO⁻ (-1 charge). Hypochlorite contains just one oxygen atom and is the active bleaching and disinfecting ion in NaClO (household bleach).' },
+        { keyTerm: 'Permanganate', difficulty: 'medium', hint: 'Manganese (Mn) with 4 oxygens and a -1 charge.', q: 'What is the chemical formula and charge of the Permanganate ion?', a: 'MnO₄⁻ (-1 charge). Manganese is in the +7 oxidation state, making permanganate a strong, deep-purple oxidizing agent in redox titrations.' },
+        { keyTerm: 'Chromate', difficulty: 'hard', hint: 'One chromium, 4 oxygens, -2 charge (yellow solution).', q: 'What is the chemical formula and charge of the Chromate ion?', a: 'CrO₄²⁻ (-2 charge). Chromate forms bright yellow aqueous solutions and shifts into orange dichromate (Cr₂O₇²⁻) in acidic conditions.' },
+        { keyTerm: 'Dichromate', difficulty: 'hard', hint: 'Two chromiums, 7 oxygens, -2 charge (orange solution).', q: 'What is the chemical formula and charge of the Dichromate ion?', a: 'Cr₂O₇²⁻ (-2 charge). Dichromate contains two chromium (+6) atoms bridged by oxygen and acts as a strong orange oxidizing agent in acid.' },
+        { keyTerm: 'Cyanide', difficulty: 'easy', hint: 'One carbon triple-bonded to one nitrogen, -1 charge.', q: 'What is the chemical formula and charge of the Cyanide ion?', a: 'CN⁻ (-1 charge). Cyanide consists of carbon triple-bonded to nitrogen and binds strongly to transition metals such as iron in cytochrome c oxidase.' },
+        { keyTerm: 'Peroxide', difficulty: 'hard', hint: 'Remove both H⁺ ions from hydrogen peroxide (H₂O₂).', q: 'What is the chemical formula and charge of the Peroxide ion, and what is each oxygen\'s oxidation state?', a: 'O₂²⁻ (-2 total charge). Because two bonded oxygen atoms share a -2 charge (as in H₂O₂), each oxygen has an oxidation state of -1 instead of -2.' },
+        { keyTerm: 'Oxalate', difficulty: 'hard', hint: '2 carbons, 4 oxygens, -2 charge (conjugate base of oxalic acid H₂C₂O₄).', q: 'What is the chemical formula and charge of the Oxalate ion?', a: 'C₂O₄²⁻ (-2 charge). Oxalate is a bidentate ligand and reducing agent commonly oxidized to CO₂ by permanganate in AP Chemistry titrations.' }
+      ];
+      pushRichPool(polyPool);
+    }
+
+    // --- 0.6. HISTORY: World War II (15 AP History verified cards with dates, leaders, turning points) ---
+    const isWW2 = /(world war\s*(ii|2)|wwii|ww2|pearl harbor|d-day|stalingrad|midway|holocaust|manhattan project|appeasement|munich conference|lend-lease|korematsu|hiroshima|nagasaki|normandy|blitzkrieg|axis powers)/i.test(lowerAll);
+    if (cards.length < count && isWW2) {
+      const ww2Pool = [
+        { keyTerm: 'Invasion of Poland', difficulty: 'easy', hint: 'Eastern European nation invaded just days after the Nazi-Soviet pact.', q: 'What event directly triggered the start of World War II in Europe on September 1, 1939?', a: 'Nazi Germany invaded Poland using rapid Blitzkrieg ("lightning war") tactics right after signing the Molotov-Ribbentrop Pact with the USSR. Britain and France declared war on September 3, 1939.' },
+        { keyTerm: 'Munich Conference & Appeasement', difficulty: 'medium', hint: 'Neville Chamberlain conceded the Sudetenland to Hitler in 1938.', q: 'How did the Munich Conference (1938) exemplify appeasement, and why did the policy fail?', a: 'Britain (Neville Chamberlain) and France allowed Hitler to annex Czechoslovakia\'s Sudetenland to avoid war. Hitler broke the pledge by seizing the rest of Czechoslovakia in March 1939, proving appeasement only emboldened Axis expansion.' },
+        { keyTerm: 'Lend-Lease Act', difficulty: 'medium', hint: 'FDR called the U.S. the "Arsenal of Democracy" under this 1941 law.', q: 'How did the Lend-Lease Act (March 1941) transform U.S. foreign policy prior to Pearl Harbor?', a: 'It empowered President Franklin D. Roosevelt to lend or lease weapons, food, and war supplies to Allied nations (Britain, USSR, China) vital to U.S. defense, ending strict neutrality and turning America into the "Arsenal of Democracy."' },
+        { keyTerm: 'Pearl Harbor', difficulty: 'easy', hint: 'FDR called December 7, 1941 "a date which will live in infamy."', q: 'Why did Imperial Japan attack Pearl Harbor on December 7, 1941, and what was the immediate U.S. response?', a: 'Facing U.S. oil and steel embargoes, Japan struck the U.S. Pacific Fleet in Hawaii to clear the way for Southeast Asian conquest. The surprise attack united American opinion, and Congress declared war on Japan on December 8, 1941.' },
+        { keyTerm: 'Battle of Midway', difficulty: 'medium', hint: 'U.S. codebreakers cracked Japanese naval plans in June 1942.', q: 'Why is the Battle of Midway (June 1942) considered the decisive turning point in the Pacific Theater?', a: 'After U.S. cryptanalysts broke Japanese naval codes, American carrier aircraft ambushed and sank four Japanese fleet carriers (Akagi, Kaga, Soryu, Hiryu), halting Japanese expansion permanently.' },
+        { keyTerm: 'Battle of Stalingrad', difficulty: 'medium', hint: 'The Soviet Red Army encircled Germany\'s Sixth Army in winter 1942–1943.', q: 'How did the Battle of Stalingrad (1942–1943) shift momentum on the Eastern Front?', a: 'After brutal urban fighting, the Soviet Red Army encircled and forced the surrender of Germany\'s Sixth Army under Friedrich Paulus in February 1943, marking Germany\'s first catastrophic strategic defeat in Europe.' },
+        { keyTerm: 'D-Day / Operation Overlord', difficulty: 'easy', hint: 'Massive Allied amphibious landing in Normandy led by Eisenhower.', q: 'What was the strategic significance of D-Day (June 6, 1944) in Western Europe?', a: 'Led by General Dwight D. Eisenhower, Allied forces landed across five Normandy beaches (Utah, Omaha, Gold, Juno, Sword), opening a major Western Front that accelerated the liberation of France and squeezed Germany from two sides.' },
+        { keyTerm: 'The Holocaust', difficulty: 'medium', hint: 'Coordinated at the 1942 Wannsee Conference across Nazi ghettos and extermination camps.', q: 'What was the Holocaust ("Final Solution"), and how did Nazi Germany execute it during WWII?', a: 'Nazi Germany\'s state-sponsored genocide led by Hitler and the SS murdered approximately six million European Jews—alongside millions of Romani people, disabled people, Soviet POWs, and political prisoners—in ghettos and extermination camps such as Auschwitz-Birkenau.' },
+        { keyTerm: 'Executive Order 9066 & Korematsu', difficulty: 'hard', hint: 'Involved Japanese American internment on the U.S. West Coast (1942–1944).', q: 'What did Executive Order 9066 authorize, and how did the Supreme Court rule in Korematsu v. United States (1944)?', a: 'FDR\'s Executive Order 9066 authorized the forced internment of roughly 120,000 Japanese Americans (mostly U.S. citizens) without trial. In Korematsu v. U.S. (1944), the Supreme Court upheld the order citing wartime "military necessity."' },
+        { keyTerm: 'Manhattan Project & V-J Day', difficulty: 'medium', hint: 'Directed by J. Robert Oppenheimer; bombs dropped under President Truman in August 1945.', q: 'How did the Manhattan Project and the bombings of Hiroshima and Nagasaki end World War II?', a: 'Led by J. Robert Oppenheimer, the secret Manhattan Project built the first atomic bombs. President Harry S. Truman authorized bombings of Hiroshima (Aug 6) and Nagasaki (Aug 9, 1945), prompting Japan\'s surrender on August 15, 1945.' },
+        { keyTerm: 'Island Hopping Strategy', difficulty: 'medium', hint: 'Used by General MacArthur and Admiral Nimitz to bypass heavily fortified Japanese bases.', q: 'How did the Allied "Island Hopping" (leapfrogging) strategy work in the Pacific Theater?', a: 'Instead of assaulting every Japanese-held island, Allied commanders captured strategic islands with airfields (like Guadalcanal, Iwo Jima, and Okinawa) while bypassing and cutting off heavily fortified garrisons to advance toward Japan faster.' },
+        { keyTerm: 'Battle of the Bulge', difficulty: 'medium', hint: 'Hitler\'s final major counteroffensive in the Ardennes Forest (Dec 1944 – Jan 1945).', q: 'What was Hitler\'s objective in the Battle of the Bulge (Dec 1944 – Jan 1945), and what was its outcome?', a: 'Germany launched a surprise winter offensive through the Ardennes to split Allied lines and recapture Antwerp. Allied troops held key crossroads like Bastogne, exhausting Germany\'s remaining armored reserves and speeding the collapse of the Third Reich.' },
+        { keyTerm: 'Home Front & Double V Campaign', difficulty: 'medium', hint: 'Linked victory over fascism abroad with civil rights victory at home.', q: 'How did World War II reshape the American home front for women and African Americans?', a: 'Millions of women entered defense industries ("Rosie the Riveter"), while African American leaders launched the "Double V" campaign (victory over fascism abroad and racism at home) and pressured FDR to issue Executive Order 8802 banning defense-industry discrimination.' },
+        { keyTerm: 'Yalta & Potsdam Conferences', difficulty: 'hard', hint: '1945 Big Three summits that shaped postwar Germany and the onset of the Cold War.', q: 'What major postwar decisions were made by the "Big Three" at the Yalta (Feb 1945) and Potsdam (July 1945) Conferences?', a: 'At Yalta (FDR, Churchill, Stalin), the Allies agreed to divide Germany into four occupation zones, create the United Nations, and hold free Eastern European elections. At Potsdam (Truman, Attlee, Stalin), tensions over Soviet control of Eastern Europe and the atomic bomb foreshadowed the Cold War.' },
+        { keyTerm: 'United Nations', difficulty: 'easy', hint: 'Founded in San Francisco in 1945 to replace the failed League of Nations.', q: 'Why was the United Nations created in 1945, and how did its structure differ from the League of Nations?', a: 'Established by 50 nations in 1945 to prevent future global wars, the UN included both the United States and USSR as founding members and created a 5-member permanent Security Council (U.S., USSR, UK, France, China) with peacekeeping authority and veto power.' }
+      ];
+      pushRichPool(ww2Pool);
+    }
 
     // --- 1. BIOLOGY: Photosynthesis ---
     if (cards.length < count && (lowerTopic.includes('photo') || lowerDetails.includes('calvin') || lowerDetails.includes('chloroplast') || lowerDetails.includes('thylakoid'))) {
@@ -2507,17 +2595,24 @@ Do NOT repeat these existing questions: ${check.valid.map(q => q.question).join(
 
     // --- 6. KEYWORD LIST EXPANSION (if user entered comma-separated terms rather than full sentences) ---
     if (isShortKeywordList && cards.length < count) {
-      const detailTokens = details
+      const fromKeyTerms = Array.isArray(keyTerms) ? keyTerms.map(s => String(s).trim()).filter(s => s.length > 1) : [];
+      const fromDetails = (details || '')
         .split(/[,;\n]+/)
         .map(s => s.trim())
         .filter(s => s.length > 2);
+      const detailTokens = Array.from(new Set([...fromKeyTerms, ...fromDetails]));
 
       detailTokens.forEach(detailItem => {
         if (cards.length < count) {
           cards.push({
             id: 'fc-detail-' + Date.now() + '-' + (cards.length + 1),
+            front: `In ${topic}, what is "${detailItem}" and how does it connect to the bigger picture?`,
+            back: `"${detailItem}" is a key concept you highlighted for ${topic}. Review how it interacts with related components, what triggers or controls it, and an example of how it appears on exams (Difficulty: ${difficulty}).`,
             retrievalPrompt: `In ${topic}, what is "${detailItem}" and how does it connect to the bigger picture?`,
             mechanisticExplanation: `"${detailItem}" is a key concept you highlighted for ${topic}. Review how it interacts with related components, what triggers or controls it, and an example of how it appears on exams (Difficulty: ${difficulty}).`,
+            keyTerm: detailItem,
+            difficulty: 'medium',
+            hint: `Think about the main definition, cause, or formula tied to ${detailItem}.`,
             masteryLevel: 0
           });
         }
