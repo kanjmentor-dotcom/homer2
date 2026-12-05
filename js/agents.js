@@ -2000,8 +2000,22 @@ Do NOT repeat these existing questions: ${check.valid.map(q => q.question).join(
     const cleanSubjectLabel = subjectLabel || (SUBJECT_CONFIG[subject] && SUBJECT_CONFIG[subject].name) || subject || 'General Studies';
     const termsArr = Array.isArray(keyTerms)
       ? keyTerms.map(t => String(t).trim()).filter(Boolean)
-      : String(keyTerms || '').split(/[,;\n]+/).map(t => t.trim()).filter(Boolean);
+      : String(keyTerms || '').split(/\r?\n+/).flatMap(line => {
+          const trimmed = line.trim();
+          if (!trimmed) return [];
+          // Preserve full Q&A sentences intact instead of splitting on internal commas
+          if (/^(?:q(?:uestion)?\s*[:.]|.*\?\s+.+)/i.test(trimmed)) return [trimmed];
+          return trimmed.split(/[;,]+/).map(s => s.trim()).filter(Boolean);
+        });
     const combinedContext = [assignmentContext, details].filter(Boolean).join('\n').trim();
+
+    // Pre-detect any explicit Q&A or Term->Answer pairs in Key Terms or Study Notes so Gemini preserves them faithfully
+    const detectedPairs = this.extractCardsFromUserNotes(topic, combinedContext, Math.max(targetCount, 20), level, termsArr);
+    const detectedPairsSummary = detectedPairs.length > 0
+      ? `\nDetected Question/Answer & Term/Answer pairs from student input (MUST identify question -> front and answer -> back for each):\n` +
+        detectedPairs.slice(0, targetCount).map((p, i) => `${i + 1}. Prompt/Question: "${p.front || p.retrievalPrompt}" => Student Answer: "${p.rawAnswer || p.back || p.mechanisticExplanation}"`).join('\n')
+      : '';
+    const enrichedContext = [combinedContext, detectedPairsSummary].filter(Boolean).join('\n').trim();
 
     this.telemetry.emit(
       'concept_coach',
@@ -2032,7 +2046,7 @@ Do NOT repeat these existing questions: ${check.valid.map(q => q.question).join(
           level,
           numCards: targetCount,
           keyTerms: termsArr,
-          assignmentContext: combinedContext
+          assignmentContext: enrichedContext
         })
       });
 
@@ -2052,7 +2066,7 @@ Do NOT repeat these existing questions: ${check.valid.map(q => q.question).join(
     // 2. Direct browser-to-Gemini backup if /api/flashcards wasn't available but user saved a key in Settings
     if (validatedCards.length === 0 && apiKey) {
       try {
-        const systemPrompt = `You are an expert ${cleanSubjectLabel} teacher creating ${level} flashcards. Use only accurate, verifiable facts. Each card tests ONE concept. Fronts are specific questions, never vague ('Define X' is allowed only for key vocabulary). Backs are 1-3 sentences with the key fact; for History include a specific date, person, or event; for Chemistry/formulas include the exact chemical formula and ion charge using clean Unicode subscripts/superscripts (e.g., NH₄⁺, SO₄²⁻, PO₄³⁻). NEVER spoil the answer (such as a formula, charge, or date) inside the front keyTerm badge—keep keyTerm as the clean concept/ion name only. Provide a helpful clue in hint without giving away the exact answer. Cover every key term provided. Do not invent facts, quotes, or dates. If you are unsure of something, leave it out.`;
+        const systemPrompt = `You are an expert ${cleanSubjectLabel} teacher creating ${level} flashcards. Use only accurate, verifiable facts. Each card tests ONE concept. STUDY NOTES & KEY TERMS Q&A DETECTION: Carefully inspect both the Key Terms and the Study Notes / Assignment Context for any explicit question-and-answer pairs (e.g., 'Q: ... A: ...', 'Question? Answer'), term-and-formula/definition pairs (e.g., 'Term = Answer', 'Term: Definition', 'Term - Answer', 'Term -> Explanation', or tab-separated pairs), or factual statements. Automatically identify which part is the QUESTION/PROMPT (front) and which part is the ANSWER/FORMULA/DEFINITION (back). Turn every student-provided pair into a flashcard keeping their exact intended answer on the back (if their answer is very short like 'NH4+' or '1944', lead the back with that exact answer formatted cleanly and add 1 concise sentence of context). Fronts are specific questions, never vague ('Define X' is allowed only for key vocabulary). Backs are 1-3 sentences with the key fact; for History include a specific date, person, or event; for Chemistry/formulas include the exact chemical formula and ion charge using clean Unicode subscripts/superscripts (e.g., NH₄⁺, SO₄²⁻, PO₄³⁻). NEVER spoil the answer (such as a formula, charge, or date) inside the front question or front keyTerm badge—keep keyTerm as the clean concept/ion name only. Provide a helpful clue in hint without giving away the exact answer. Cover every key term and note pair provided. Do not invent facts, quotes, or dates. If you are unsure of something, leave it out.`;
 
         const responseSchema = {
           type: 'OBJECT',
@@ -2078,7 +2092,7 @@ Do NOT repeat these existing questions: ${check.valid.map(q => q.question).join(
         const termsLine = termsArr.length > 0
           ? `Key terms you MUST cover: ${termsArr.join(', ')}.`
           : `No key terms were specified. Choose the ${targetCount} most important key terms for "${topic}".`;
-        const ctxLine = combinedContext ? `\nAssignment / Notes Context:\n${combinedContext}` : '';
+        const ctxLine = enrichedContext ? `\nAssignment / Notes Context:\n${enrichedContext}` : '';
         const userPrompt = `Generate exactly ${targetCount} flashcards for Topic: "${topic}" (Subject: ${cleanSubjectLabel}, Level: ${level}).\n${termsLine}${ctxLine}`;
 
         const res1 = await this.callGeminiSmart(apiKey, [{ text: userPrompt }], {
@@ -2185,77 +2199,210 @@ Do NOT repeat these existing questions: ${check.valid.map(q => q.question).join(
   }
 
   /**
-   * Parses raw user-provided notes/information into clean question/answer flashcards.
+   * Smartly detects Question/Answer and Term/Formula/Definition pairs from BOTH
+   * Key Terms and Additional Study Notes.
    * Supports:
-   *  - Key: Value / Term - Definition / Term = Explanation lines
-   *  - "X is/are/means/causes/produces/occurs in Y" factual sentences
-   *  - Cause & effect sentences ("because", "leads to", "results in", "so that")
-   *  - Numbered/bulleted steps and general study paragraphs
+   *  - Multi-line or inline "Q: ... A: ..." / "Question: ... Answer: ..."
+   *  - Question line ending in "?" followed by its answer on the next line (or same line)
+   *  - "Term = Answer", "Term: Definition", "Term - Answer", "Term -> Answer", "Term | Answer", or tab-separated Quizlet/Sheets lines
+   *  - Even short exact answers (e.g. "NH4+", "NO3-", "1944", "ATP")
+   *  - Definitional & cause-and-effect factual sentences
    */
-  extractCardsFromUserNotes(topic, rawNotes, maxCount, difficulty) {
-    if (!rawNotes || !rawNotes.trim()) return [];
-
-    // Split by newlines first, then by sentence boundaries for long paragraphs
-    const rawLines = rawNotes
-      .split(/\r?\n+/)
-      .map(l => l.replace(/^[\s•\-\*]+/, '').replace(/^\d+[\.\)]\s*/, '').trim())
-      .filter(l => l.length > 0);
-
-    const units = [];
-    rawLines.forEach(line => {
-      // Keep Term: Definition lines intact if they aren't huge paragraphs
-      if (/^[^:]{2,70}:\s+.+/.test(line) && line.length < 320) {
-        units.push(line);
-      } else if (line.length > 180) {
-        const sentences = line.split(/(?<=[.!?])\s+(?=[A-Z0-9])/).map(s => s.trim()).filter(s => s.length >= 12);
-        units.push(...sentences);
-      } else {
-        units.push(line);
-      }
-    });
-
+  extractCardsFromUserNotes(topic, rawNotes, maxCount, difficulty, keyTerms = []) {
     const extracted = [];
     const seenPrompts = new Set();
 
-    const addCard = (q, a) => {
-      const cleanQ = q.trim();
-      const cleanA = a.trim();
+    const looksLikeChemicalFormula = (str) => {
+      const s = String(str || '').trim();
+      return /^[A-Z][a-z]?(?:[A-Za-z0-9()₄₃₂₁₅₆₇₈₉₀⁺⁻^+-]{1,18})$/.test(s) && /\d|[+\-⁺⁻]/.test(s);
+    };
+
+    const ensureMinBack = (rawAns, termLabel) => {
+      const ans = String(rawAns || '').trim();
+      if (ans.length >= 10) return ans;
+      if (!ans) return '';
+      return termLabel ? `${ans} — answer for ${termLabel}.` : `${ans} (from your ${topic} study notes).`;
+    };
+
+    const ensureMinFront = (rawQ) => {
+      const q = String(rawQ || '').trim();
+      if (q.length >= 10) return q;
+      if (!q) return '';
+      return `In ${topic}, what is ${q.replace(/\?+$/, '')}?`;
+    };
+
+    const addCard = (q, a, keyTerm = '', hint = '', rawAnswer = '') => {
+      const cleanQ = ensureMinFront(q);
+      const cleanA = ensureMinBack(a, keyTerm);
       const key = cleanQ.toLowerCase();
       if (!cleanQ || !cleanA || seenPrompts.has(key) || extracted.length >= maxCount) return;
       seenPrompts.add(key);
+      const cleanKeyTerm = String(keyTerm || '').trim().slice(0, 48);
+      const cleanHint = hint || (cleanKeyTerm ? `Focus on the key definition, formula, or date for ${cleanKeyTerm}.` : `Recall the exact detail from your ${topic} notes.`);
       extracted.push({
         id: 'fc-user-' + Date.now() + '-' + (extracted.length + 1),
+        front: cleanQ,
+        back: cleanA,
+        rawAnswer: String(rawAnswer || a || '').trim(),
         retrievalPrompt: cleanQ,
         mechanisticExplanation: cleanA,
+        keyTerm: cleanKeyTerm,
+        difficulty: difficulty === 'Beginner' ? 'easy' : difficulty === 'AP / Honors' ? 'hard' : 'medium',
+        hint: cleanHint,
         masteryLevel: 0
       });
     };
 
+    const buildPairCard = (leftRaw, rightRaw) => {
+      const left = String(leftRaw || '').replace(/^(?:q(?:uestion)?\s*[:.]\s*)/i, '').trim();
+      const right = String(rightRaw || '').replace(/^(?:a(?:nswer)?\s*[:.]\s*)/i, '').trim();
+      if (!left || !right) return false;
+
+      // If left is already a question (ends with '?' or starts with question word)
+      if (/\?$/.test(left) || /^(what|who|when|where|why|how|which|compare|explain|describe|identify|list|define)\b/i.test(left)) {
+        const frontQ = /\?$/.test(left) ? left : `${left}?`;
+        // Derive a spoiler-free short keyTerm from the question
+        const ktMatch = left.match(/(?:of|for|about|is|was|were|did)\s+(?:the\s+)?([A-Z][A-Za-z0-9\s'-]{2,32})/);
+        const kt = ktMatch ? ktMatch[1].replace(/[?.,!]+$/, '').trim() : topic;
+        addCard(frontQ, right, kt, `Recall the exact answer for this ${topic} question.`, right);
+        return true;
+      }
+
+      // If right looks like a chemical formula/ion (e.g. "Ammonium = NH4+"), ask specifically for the formula & charge!
+      if (looksLikeChemicalFormula(right) && !looksLikeChemicalFormula(left)) {
+        addCard(
+          `What is the chemical formula and charge of ${left}?`,
+          right.length >= 10 ? right : `${right} — chemical formula for ${left}.`,
+          left,
+          `Recall the atoms and overall ion charge for ${left}.`,
+          right
+        );
+        return true;
+      }
+
+      // If left looks like a chemical formula and right is its name (e.g. "NH4+ = Ammonium")
+      if (looksLikeChemicalFormula(left) && !looksLikeChemicalFormula(right)) {
+        addCard(
+          `What is the chemical name of the ion or compound ${left}?`,
+          right.length >= 10 ? right : `${right} — chemical name for ${left}.`,
+          left,
+          `Look at the central element and oxygen count in ${left}.`,
+          right
+        );
+        return true;
+      }
+
+      // General Term -> Definition / Fact / Date pair
+      const isDateOrShort = right.length <= 24;
+      const frontQ = isDateOrShort
+        ? `In ${topic}, what is the key fact, date, or answer for "${left}"?`
+        : difficulty === 'Beginner'
+        ? `In ${topic}, what is "${left}"?`
+        : `Explain "${left}" and its significance in ${topic}.`;
+      addCard(frontQ, right, left, `Think about how "${left}" connects to ${topic}.`, right);
+      return true;
+    };
+
+    const tryParseSingleUnit = (unit) => {
+      const clean = String(unit || '').trim();
+      if (!clean) return false;
+
+      // Pattern A: Inline "Q: ... A: ..." or "Question: ... Answer: ..."
+      const qaInline = clean.match(/^(?:q(?:uestion)?\s*[:.]\s*)(.+?)\s+(?:a(?:nswer)?\s*[:.]\s*)(.+)$/i);
+      if (qaInline) {
+        return buildPairCard(qaInline[1], qaInline[2]);
+      }
+
+      // Pattern B: Inline "Question? Answer" (with optional separator -, :, ->, |)
+      const qMarkInline = clean.match(/^(.{6,180}\?)\s*(?:[-–—:|]|->|→)?\s*(.{2,})$/);
+      if (qMarkInline) {
+        return buildPairCard(qMarkInline[1], qMarkInline[2]);
+      }
+
+      // Pattern C: Tab-separated (Quizlet / spreadsheet paste: "Term\tAnswer")
+      if (clean.includes('\t')) {
+        const parts = clean.split('\t').map(s => s.trim()).filter(Boolean);
+        if (parts.length >= 2) {
+          return buildPairCard(parts[0], parts.slice(1).join(' — '));
+        }
+      }
+
+      // Pattern D: Arrow / Pipe / Equals / Colon / Spaced Dash ("Term = Answer", "Term: Def", "Term -> Ans", "Term - Ans", "Term | Ans")
+      const kvMatch = clean.match(/^([^:=\-–—|→\t]{2,80}?)\s*(?:->|→|\||:|=|\s[-–—]\s)\s*(.{2,})$/);
+      if (kvMatch) {
+        return buildPairCard(kvMatch[1], kvMatch[2]);
+      }
+
+      return false;
+    };
+
+    // 1. FIRST inspect Key Terms for explicit Q&A or Term=Answer pairs!
+    if (Array.isArray(keyTerms) && keyTerms.length > 0) {
+      keyTerms.forEach(kt => {
+        if (extracted.length < maxCount) {
+          tryParseSingleUnit(kt);
+        }
+      });
+    }
+
+    // 2. NEXT inspect Additional Study Notes (preserving multi-line Q:/A: and Question?/Answer pairs!)
+    if (!rawNotes || !rawNotes.trim()) return extracted;
+
+    const rawLines = rawNotes
+      .split(/\r?\n+/)
+      .map(l => l.replace(/^[\s•\*]+/, '').replace(/^\d+[\.\)]\s*/, '').replace(/^-\s+(?=\S)/, '').trim())
+      .filter(l => l.length > 0);
+
+    const remainingUnits = [];
+    for (let i = 0; i < rawLines.length && extracted.length < maxCount; i++) {
+      const line = rawLines[i];
+      const nextLine = i + 1 < rawLines.length ? rawLines[i + 1] : '';
+
+      // Multi-line "Q: ..." followed by "A: ..."
+      if (/^q(?:uestion)?\s*[:.]/i.test(line) && /^a(?:nswer)?\s*[:.]/i.test(nextLine)) {
+        if (buildPairCard(line, nextLine)) {
+          i++; // consume answer line
+          continue;
+        }
+      }
+
+      // Multi-line question ending in "?" followed by an answer line (that isn't itself a question)
+      if (/\?$/.test(line) && nextLine && !/\?$/.test(nextLine) && !/^q(?:uestion)?\s*[:.]/i.test(nextLine)) {
+        if (buildPairCard(line, nextLine)) {
+          i++; // consume answer line
+          continue;
+        }
+      }
+
+      // Try single-line explicit Q&A or Term->Answer pair directly
+      if (tryParseSingleUnit(line)) {
+        continue;
+      }
+
+      // Otherwise split long prose paragraphs into individual sentences for Pattern 2/3/4
+      if (line.length > 180) {
+        const sentences = line.split(/(?<=[.!?])\s+(?=[A-Z0-9])/).map(s => s.trim()).filter(s => s.length >= 12);
+        remainingUnits.push(...sentences);
+      } else {
+        remainingUnits.push(line);
+      }
+    }
+
     const qPrefixByDifficulty = {
       Beginner: 'What is',
       Intermediate: 'Explain the role and mechanism of',
+      'AP / Honors': 'Analyze how and why',
       Advanced: 'Analyze how and why'
     };
 
-    units.forEach((unit, idx) => {
+    remainingUnits.forEach((unit) => {
       if (extracted.length >= maxCount) return;
 
-      // Pattern 1: "Term: Explanation" or "Term - Explanation" or "Term = Explanation"
-      const kvMatch = unit.match(/^([^:=\-–—]{2,70}?)\s*(?::|=|\s[-–—]\s)\s*(.{8,})$/);
-      if (kvMatch) {
-        const term = kvMatch[1].trim();
-        const explanation = kvMatch[2].trim();
-        const q = difficulty === 'Beginner'
-          ? `In ${topic}, what is "${term}"?`
-          : difficulty === 'Advanced'
-          ? `In ${topic}, how does "${term}" operate and why is it significant?`
-          : `Explain "${term}" in the context of ${topic}.`;
-        addCard(q, explanation);
-        return;
-      }
+      // Retry pair parse on split sentence
+      if (tryParseSingleUnit(unit)) return;
 
       // Pattern 2: Definitional / functional sentence ("X is/are/refers to/means/produces/converts/occurs/uses/enables Y")
-      const defMatch = unit.match(/^([A-Z0-9][^,.?!;]{2,65}?)\s+(is|are|was|were|means|refers to|represents|produces|creates|converts|occurs|takes place|uses|requires|causes|controls|regulates|enables|helps|breaks down|builds|carries|stores|transfers)\s+(.{8,})$/i);
+      const defMatch = unit.match(/^([A-Z0-9][^,.?!;]{2,65}?)\s+(is|are|was|were|means|refers to|represents|produces|creates|converts|occurs|takes place|uses|requires|causes|controls|regulates|enables|helps|breaks down|builds|carries|stores|transfers)\s+(.{6,})$/i);
       if (defMatch) {
         const subjectPhrase = defMatch[1].trim();
         const verb = defMatch[2].toLowerCase();
@@ -2270,37 +2417,36 @@ Do NOT repeat these existing questions: ${check.valid.map(q => q.question).join(
           q = `In ${topic}, what does ${subjectPhrase} require or use to function?`;
         } else {
           const starter = qPrefixByDifficulty[difficulty] || 'Explain';
-          q = difficulty === 'Advanced'
+          q = (difficulty === 'Advanced' || difficulty === 'AP / Honors')
             ? `${starter} ${subjectPhrase} functions in ${topic}?`
             : `${starter} ${subjectPhrase} in ${topic}?`;
         }
-        addCard(q, `${subjectPhrase} ${defMatch[2]} ${predicate}`);
+        addCard(q, `${subjectPhrase} ${defMatch[2]} ${predicate}`, subjectPhrase, '', `${subjectPhrase} ${defMatch[2]} ${predicate}`);
         return;
       }
 
       // Pattern 3: Cause & effect sentence ("... because ..." / "... leads to ..." / "... results in ...")
-      const causeMatch = unit.match(/^(.{10,120}?)\s+(because|since|leads to|results in|causes|therefore|so that)\s+(.{8,})$/i);
+      const causeMatch = unit.match(/^(.{10,120}?)\s+(because|since|leads to|results in|causes|therefore|so that)\s+(.{6,})$/i);
       if (causeMatch) {
         const left = causeMatch[1].trim().replace(/,$/, '');
         const connector = causeMatch[2].toLowerCase();
         const q = (connector === 'because' || connector === 'since')
           ? `In ${topic}, why does the following happen: "${left}"?`
           : `In ${topic}, what is the effect or outcome of: "${left}"?`;
-        addCard(q, unit);
+        addCard(q, unit, topic, '', unit);
         return;
       }
 
-      // Pattern 4: Longer informative sentence (>= 6 words) -> create cloze/concept recall prompt
+      // Pattern 4: Longer informative sentence (>= 6 words) -> concept recall prompt
       const words = unit.split(/\s+/);
       if (words.length >= 6) {
-        // Pick a meaningful key phrase from the first half of the sentence
         const stopWords = new Set(['the', 'and', 'for', 'that', 'with', 'this', 'from', 'into', 'when', 'where', 'which', 'their', 'there', 'have', 'been', 'they', 'them', 'also', 'very', 'more', 'most', 'some', 'such', 'than', 'then', 'only', 'about', 'after', 'before', 'during']);
         const candidates = words
           .map(w => w.replace(/[^a-zA-Z0-9\-\+]/g, ''))
           .filter(w => w.length >= 4 && !stopWords.has(w.toLowerCase()));
         const keyTerm = candidates[0] || words.slice(0, 3).join(' ');
         const q = `Based on your ${topic} notes, what is the key fact or process involving "${keyTerm}"?`;
-        addCard(q, unit);
+        addCard(q, unit, keyTerm, '', unit);
       }
     });
 
@@ -2350,8 +2496,8 @@ Do NOT repeat these existing questions: ${check.valid.map(q => q.question).join(
       });
     };
 
-    // --- 0. PRIORITY: Extract flashcards directly from the user's own pasted information/notes ---
-    const userNoteCards = this.extractCardsFromUserNotes(topic, details, count, difficulty);
+    // --- 0. PRIORITY: Extract flashcards directly from the user's own Key Terms & Study Notes (Q&A and Term=Answer pairs) ---
+    const userNoteCards = this.extractCardsFromUserNotes(topic, details, count, difficulty, keyTerms);
     userNoteCards.forEach(c => {
       if (cards.length < count) cards.push(c);
     });

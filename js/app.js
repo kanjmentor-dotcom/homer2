@@ -1952,7 +1952,15 @@ document.addEventListener('DOMContentLoaded', () => {
       const subjectLabel = subjectDisplayNames[subject] || (fcGenSubject && fcGenSubject.options[fcGenSubject.selectedIndex] ? fcGenSubject.options[fcGenSubject.selectedIndex].text : 'General Studies');
       const topic = fcGenTopic ? fcGenTopic.value.trim() : '';
       const keyTermsRaw = fcGenKeyTerms ? fcGenKeyTerms.value.trim() : '';
-      const keyTerms = keyTermsRaw ? keyTermsRaw.split(/[,;\n]+/).map(t => t.trim()).filter(Boolean) : [];
+      const keyTerms = keyTermsRaw
+        ? keyTermsRaw.split(/\r?\n+/).flatMap(line => {
+            const trimmed = line.trim();
+            if (!trimmed) return [];
+            // Keep full Q&A sentences intact instead of breaking them on internal commas
+            if (/^(?:q(?:uestion)?\s*[:.]|.*\?\s+.+)/i.test(trimmed)) return [trimmed];
+            return trimmed.split(/[;,]+/).map(s => s.trim()).filter(Boolean);
+          })
+        : [];
       const details = fcGenDetails ? fcGenDetails.value.trim() : '';
       const numCards = fcGenCount ? parseInt(fcGenCount.value, 10) : 8;
       const level = fcGenDifficulty ? fcGenDifficulty.value : 'AP / Honors';

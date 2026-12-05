@@ -529,14 +529,14 @@
               </div>
 
               <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Key Terms <span class="text-slate-400 font-normal">(Comma-separated — leave blank to let Gemini pick the most important terms)</span></label>
-                <input type="text" id="fc-gen-keyterms" placeholder="e.g., Muckrakers, Square Deal, 17th Amendment, Upton Sinclair, Pure Food and Drug Act"
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Key Terms <span class="text-slate-400 font-normal">(Terms, or Term = Answer pairs — e.g. Ammonium = NH4+, Nitrate = NO3-)</span></label>
+                <input type="text" id="fc-gen-keyterms" placeholder="e.g., Ammonium = NH4+, Nitrate = NO3-  OR  Muckrakers, Square Deal, 17th Amendment"
                   class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-[#172033] focus:outline-none focus:border-indigo-600 transition shadow-sm">
               </div>
 
               <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Additional Study Notes <span class="text-slate-400 font-normal">(Optional — paste extra class notes or rubric details)</span></label>
-                <textarea id="fc-gen-details" rows="2" placeholder="Optional: paste class notes, dates, or specific concepts you want covered..."
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Study Notes / Q&amp;A Pairs <span class="text-slate-400 font-normal">(Auto-detects Q:/A:, Question?/Answer, Term: Definition, or Term = Formula)</span></label>
+                <textarea id="fc-gen-details" rows="3" placeholder="Paste study notes or Q&amp;A pairs, e.g.:&#10;Q: When was D-Day? A: June 6, 1944 (Normandy invasion)&#10;Phosphate = PO4 3-&#10;Sulfate: SO4 2-"
                   class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-[#172033] focus:outline-none focus:border-indigo-600 transition shadow-sm leading-relaxed"></textarea>
               </div>
 
@@ -1811,10 +1811,10 @@
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
 
   <!-- SCRIPTS -->
-  <script src="js/audio.js?v=20261204i"></script>
-  <script src="js/storage.js?v=20261204i"></script>
-  <script src="js/agents.js?v=20261204i"></script>
-  <script src="js/app.js?v=20261204i"></script>
+  <script src="js/audio.js?v=20261204j"></script>
+  <script src="js/storage.js?v=20261204j"></script>
+  <script src="js/agents.js?v=20261204j"></script>
+  <script src="js/app.js?v=20261204j"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       lucide.createIcons();
