@@ -129,6 +129,278 @@ const DEFAULT_FLASHCARD_SETS = [
         masteryLevel: 0
       }
     ]
+  },
+  {
+    id: 'fcset-polyatomic-ions',
+    title: 'Polyatomic Ions & Formulas',
+    subject: 'chem',
+    subjectLabel: 'AP Chemistry',
+    topic: 'Polyatomic Ions & Formulas',
+    details: 'Ammonium, Hydroxide, Nitrate/Nitrite, Sulfate/Sulfite, Carbonate/Bicarbonate, Phosphate, Acetate, Chlorate series, Permanganate, Chromate/Dichromate, Cyanide, Peroxide',
+    difficulty: 'AP / Honors',
+    level: 'AP / Honors',
+    cardCount: 12,
+    createdAt: new Date().toISOString(),
+    engineType: 'Built-In Curated Deck',
+    cards: [
+      {
+        id: 'fc-poly-1',
+        front: 'What is the chemical formula and charge of the Ammonium ion?',
+        back: 'NH₄⁺ (+1 charge). Ammonium is the most common positively charged polyatomic cation and is the conjugate acid of ammonia (NH₃).',
+        retrievalPrompt: 'What is the chemical formula and charge of the Ammonium ion?',
+        mechanisticExplanation: 'NH₄⁺ (+1 charge). Ammonium is the most common positively charged polyatomic cation and is the conjugate acid of ammonia (NH₃).',
+        keyTerm: 'Ammonium (NH₄⁺)',
+        difficulty: 'easy',
+        hint: 'It is the only common positive polyatomic ion, formed by adding H⁺ to ammonia.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-poly-2',
+        front: 'What is the chemical formula and charge of the Hydroxide ion?',
+        back: 'OH⁻ (-1 charge). Hydroxide is the defining anion of strong Arrhenius bases such as NaOH and KOH.',
+        retrievalPrompt: 'What is the chemical formula and charge of the Hydroxide ion?',
+        mechanisticExplanation: 'OH⁻ (-1 charge). Hydroxide is the defining anion of strong Arrhenius bases such as NaOH and KOH.',
+        keyTerm: 'Hydroxide (OH⁻)',
+        difficulty: 'easy',
+        hint: 'Think of water (H₂O) missing one H⁺ proton.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-poly-3',
+        front: 'Compare the formulas and charges of Nitrate and Nitrite.',
+        back: 'Nitrate is NO₃⁻ and Nitrite is NO₂⁻. Both have a -1 charge; in oxyanion pairs, the "-ite" ion always has one fewer oxygen atom than the "-ate" ion.',
+        retrievalPrompt: 'Compare the formulas and charges of Nitrate and Nitrite.',
+        mechanisticExplanation: 'Nitrate is NO₃⁻ and Nitrite is NO₂⁻. Both have a -1 charge; in oxyanion pairs, the "-ite" ion always has one fewer oxygen atom than the "-ate" ion.',
+        keyTerm: 'Nitrate / Nitrite',
+        difficulty: 'easy',
+        hint: 'Both are -1; "-ate" has 3 oxygens, "-ite" has one fewer.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-poly-4',
+        front: 'Compare the formulas and charges of Sulfate and Sulfite.',
+        back: 'Sulfate is SO₄²⁻ and Sulfite is SO₃²⁻. Both carry a -2 charge, with sulfite containing one fewer oxygen atom than sulfate.',
+        retrievalPrompt: 'Compare the formulas and charges of Sulfate and Sulfite.',
+        mechanisticExplanation: 'Sulfate is SO₄²⁻ and Sulfite is SO₃²⁻. Both carry a -2 charge, with sulfite containing one fewer oxygen atom than sulfate.',
+        keyTerm: 'Sulfate / Sulfite',
+        difficulty: 'easy',
+        hint: 'Sulfur with 4 or 3 oxygens, and a -2 charge.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-poly-5',
+        front: 'What are the formulas and charges of Carbonate and Bicarbonate (Hydrogen Carbonate)?',
+        back: 'Carbonate is CO₃²⁻ (-2) and Bicarbonate (hydrogen carbonate) is HCO₃⁻ (-1). Adding one H⁺ to carbonate reduces the negative charge from -2 to -1.',
+        retrievalPrompt: 'What are the formulas and charges of Carbonate and Bicarbonate (Hydrogen Carbonate)?',
+        mechanisticExplanation: 'Carbonate is CO₃²⁻ (-2) and Bicarbonate (hydrogen carbonate) is HCO₃⁻ (-1). Adding one H⁺ to carbonate reduces the negative charge from -2 to -1.',
+        keyTerm: 'Carbonate / Bicarbonate',
+        difficulty: 'medium',
+        hint: 'Carbonate has 3 oxygens and a -2 charge; adding H⁺ changes the charge by +1.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-poly-6',
+        front: 'What is the chemical formula and charge of Phosphate, and what happens when one or two H⁺ ions attach to it?',
+        back: 'Phosphate is PO₄³⁻ (-3 charge). Adding one H⁺ forms hydrogen phosphate (HPO₄²⁻), and adding two forms dihydrogen phosphate (H₂PO₄⁻).',
+        retrievalPrompt: 'What is the chemical formula and charge of Phosphate, and what happens when one or two H⁺ ions attach to it?',
+        mechanisticExplanation: 'Phosphate is PO₄³⁻ (-3 charge). Adding one H⁺ forms hydrogen phosphate (HPO₄²⁻), and adding two forms dihydrogen phosphate (H₂PO₄⁻).',
+        keyTerm: 'Phosphate (PO₄³⁻)',
+        difficulty: 'medium',
+        hint: 'Phosphorus with 4 oxygens and the largest common negative charge (-3).',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-poly-7',
+        front: 'What are the two standard ways to write the formula and charge of the Acetate ion?',
+        back: 'C₂H₃O₂⁻ or CH₃COO⁻ (-1 charge). Acetate is the conjugate base of acetic acid (HC₂H₃O₂), the weak acid in vinegar.',
+        retrievalPrompt: 'What are the two standard ways to write the formula and charge of the Acetate ion?',
+        mechanisticExplanation: 'C₂H₃O₂⁻ or CH₃COO⁻ (-1 charge). Acetate is the conjugate base of acetic acid (HC₂H₃O₂), the weak acid in vinegar.',
+        keyTerm: 'Acetate (C₂H₃O₂⁻)',
+        difficulty: 'medium',
+        hint: '2 carbons, 3 hydrogens, 2 oxygens, and a -1 charge.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-poly-8',
+        front: 'List the formulas and charges for the four chlorine oxyanions: Perchlorate, Chlorate, Chlorite, and Hypochlorite.',
+        back: 'Perchlorate = ClO₄⁻, Chlorate = ClO₃⁻, Chlorite = ClO₂⁻, and Hypochlorite = ClO⁻. All four have a -1 charge and step down from 4 oxygens to 1.',
+        retrievalPrompt: 'List the formulas and charges for the four chlorine oxyanions: Perchlorate, Chlorate, Chlorite, and Hypochlorite.',
+        mechanisticExplanation: 'Perchlorate = ClO₄⁻, Chlorate = ClO₃⁻, Chlorite = ClO₂⁻, and Hypochlorite = ClO⁻. All four have a -1 charge and step down from 4 oxygens to 1.',
+        keyTerm: 'Chlorate Series (ClOₓ⁻)',
+        difficulty: 'hard',
+        hint: 'Start at chlorate (ClO₃⁻); "per-" adds 1 O, "-ite" removes 1 O, "hypo-...-ite" removes 2 O.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-poly-9',
+        front: 'What is the chemical formula and charge of the Permanganate ion?',
+        back: 'MnO₄⁻ (-1 charge). Manganese is in the +7 oxidation state, making permanganate a strong, deep-purple oxidizing agent used in redox titrations.',
+        retrievalPrompt: 'What is the chemical formula and charge of the Permanganate ion?',
+        mechanisticExplanation: 'MnO₄⁻ (-1 charge). Manganese is in the +7 oxidation state, making permanganate a strong, deep-purple oxidizing agent used in redox titrations.',
+        keyTerm: 'Permanganate (MnO₄⁻)',
+        difficulty: 'medium',
+        hint: 'Manganese (Mn) with 4 oxygens and a -1 charge.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-poly-10',
+        front: 'Compare the formulas and charges of Chromate and Dichromate.',
+        back: 'Chromate is CrO₄²⁻ (yellow) and Dichromate is Cr₂O₇²⁻ (orange). Both carry a -2 charge with chromium in the +6 oxidation state.',
+        retrievalPrompt: 'Compare the formulas and charges of Chromate and Dichromate.',
+        mechanisticExplanation: 'Chromate is CrO₄²⁻ (yellow) and Dichromate is Cr₂O₇²⁻ (orange). Both carry a -2 charge with chromium in the +6 oxidation state.',
+        keyTerm: 'Chromate / Dichromate',
+        difficulty: 'hard',
+        hint: 'Both are -2; dichromate doubles Cr to 2 and has 7 oxygens.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-poly-11',
+        front: 'What is the chemical formula and charge of the Cyanide ion?',
+        back: 'CN⁻ (-1 charge). Cyanide consists of a carbon atom triple-bonded to a nitrogen atom and acts as a strong-field ligand.',
+        retrievalPrompt: 'What is the chemical formula and charge of the Cyanide ion?',
+        mechanisticExplanation: 'CN⁻ (-1 charge). Cyanide consists of a carbon atom triple-bonded to a nitrogen atom and acts as a strong-field ligand.',
+        keyTerm: 'Cyanide (CN⁻)',
+        difficulty: 'easy',
+        hint: 'One carbon and one nitrogen with a -1 charge.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-poly-12',
+        front: 'What is the chemical formula and charge of the Peroxide ion, and what is each oxygen\'s oxidation state?',
+        back: 'O₂²⁻ (-2 total charge). Because two oxygen atoms share a -2 charge (as in H₂O₂), each oxygen has an oxidation state of -1 instead of the usual -2.',
+        retrievalPrompt: 'What is the chemical formula and charge of the Peroxide ion, and what is each oxygen\'s oxidation state?',
+        mechanisticExplanation: 'O₂²⁻ (-2 total charge). Because two oxygen atoms share a -2 charge (as in H₂O₂), each oxygen has an oxidation state of -1 instead of the usual -2.',
+        keyTerm: 'Peroxide (O₂²⁻)',
+        difficulty: 'hard',
+        hint: 'Think of hydrogen peroxide (H₂O₂) after removing both H⁺ ions.',
+        masteryLevel: 0
+      }
+    ]
+  },
+  {
+    id: 'fcset-ww2',
+    title: 'World War II: Causes, Turning Points & Aftermath',
+    subject: 'history',
+    subjectLabel: 'AP U.S. / World History',
+    topic: 'World War II',
+    details: 'Appeasement, Invasion of Poland, Lend-Lease, Pearl Harbor, Midway, Stalingrad, D-Day, Holocaust, Japanese Internment, Manhattan Project',
+    difficulty: 'AP / Honors',
+    level: 'AP / Honors',
+    cardCount: 10,
+    createdAt: new Date().toISOString(),
+    engineType: 'Built-In Curated Deck',
+    cards: [
+      {
+        id: 'fc-ww2-1',
+        front: 'What event directly triggered the start of World War II in Europe on September 1, 1939?',
+        back: 'Nazi Germany invaded Poland using rapid Blitzkrieg ("lightning war") tactics just days after signing the Molotov-Ribbentrop non-aggression pact with the USSR. Britain and France declared war on Germany on September 3, 1939.',
+        retrievalPrompt: 'What event directly triggered the start of World War II in Europe on September 1, 1939?',
+        mechanisticExplanation: 'Nazi Germany invaded Poland using rapid Blitzkrieg ("lightning war") tactics just days after signing the Molotov-Ribbentrop non-aggression pact with the USSR. Britain and France declared war on Germany on September 3, 1939.',
+        keyTerm: 'Invasion of Poland (1939)',
+        difficulty: 'easy',
+        hint: 'Think of the Eastern European nation invaded right after the Nazi-Soviet pact.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-ww2-2',
+        front: 'How did the Munich Conference (1938) exemplify the policy of appeasement, and why did it fail?',
+        back: 'British Prime Minister Neville Chamberlain and France agreed to let Hitler annex Czechoslovakia\'s Sudetenland to preserve "peace for our time." Hitler broke the agreement by seizing the rest of Czechoslovakia in March 1939, proving concessions only emboldened Axis aggression.',
+        retrievalPrompt: 'How did the Munich Conference (1938) exemplify the policy of appeasement, and why did it fail?',
+        mechanisticExplanation: 'British Prime Minister Neville Chamberlain and France agreed to let Hitler annex Czechoslovakia\'s Sudetenland to preserve "peace for our time." Hitler broke the agreement by seizing the rest of Czechoslovakia in March 1939, proving concessions only emboldened Axis aggression.',
+        keyTerm: 'Munich Conference & Appeasement',
+        difficulty: 'medium',
+        hint: 'Involves Neville Chamberlain and the Sudetenland region of Czechoslovakia.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-ww2-3',
+        front: 'How did the Lend-Lease Act (March 1941) shift U.S. foreign policy prior to Pearl Harbor?',
+        back: 'It authorized President Franklin D. Roosevelt to lend or lease weapons, food, and war supplies to Allied nations (starting with Britain, later the USSR and China) vital to U.S. defense, effectively ending strict American neutrality and making the U.S. the "Arsenal of Democracy."',
+        retrievalPrompt: 'How did the Lend-Lease Act (March 1941) shift U.S. foreign policy prior to Pearl Harbor?',
+        mechanisticExplanation: 'It authorized President Franklin D. Roosevelt to lend or lease weapons, food, and war supplies to Allied nations (starting with Britain, later the USSR and China) vital to U.S. defense, effectively ending strict American neutrality and making the U.S. the "Arsenal of Democracy."',
+        keyTerm: 'Lend-Lease Act (1941)',
+        difficulty: 'medium',
+        hint: 'FDR famously called the U.S. the "Arsenal of Democracy" under this program.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-ww2-4',
+        front: 'Why did Imperial Japan attack Pearl Harbor on December 7, 1941, and what was the immediate U.S. response?',
+        back: 'Facing U.S. oil and steel embargoes, Japan sought to cripple the U.S. Pacific Fleet in Hawaii so it could seize resource-rich Southeast Asia unopposed. The surprise attack united American public opinion, and Congress declared war on Japan on December 8, 1941.',
+        retrievalPrompt: 'Why did Imperial Japan attack Pearl Harbor on December 7, 1941, and what was the immediate U.S. response?',
+        mechanisticExplanation: 'Facing U.S. oil and steel embargoes, Japan sought to cripple the U.S. Pacific Fleet in Hawaii so it could seize resource-rich Southeast Asia unopposed. The surprise attack united American public opinion, and Congress declared war on Japan on December 8, 1941.',
+        keyTerm: 'Pearl Harbor (Dec 7, 1941)',
+        difficulty: 'easy',
+        hint: 'FDR called it "a date which will live in infamy."',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-ww2-5',
+        front: 'Why is the Battle of Midway (June 1942) considered the decisive turning point in the Pacific Theater?',
+        back: 'U.S. naval intelligence broke Japanese codes and ambushed the attacking fleet, sinking four Japanese aircraft carriers (Akagi, Kaga, Soryu, Hiryu). Japan lost irreplaceable pilots and carriers, halting its Pacific expansion and putting the Allies on the offensive.',
+        retrievalPrompt: 'Why is the Battle of Midway (June 1942) considered the decisive turning point in the Pacific Theater?',
+        mechanisticExplanation: 'U.S. naval intelligence broke Japanese codes and ambushed the attacking fleet, sinking four Japanese aircraft carriers (Akagi, Kaga, Soryu, Hiryu). Japan lost irreplaceable pilots and carriers, halting its Pacific expansion and putting the Allies on the offensive.',
+        keyTerm: 'Battle of Midway (1942)',
+        difficulty: 'medium',
+        hint: 'Four Japanese fleet carriers were sunk after U.S. codebreakers cracked JN-25.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-ww2-6',
+        front: 'How did the Battle of Stalingrad (1942–1943) turn the tide of World War II on the Eastern Front?',
+        back: 'After months of brutal urban combat, the Soviet Red Army encircled and forced the surrender of Germany\'s Sixth Army in February 1943. It marked Germany\'s first catastrophic strategic defeat, permanently putting the Wehrmacht on the defensive toward Berlin.',
+        retrievalPrompt: 'How did the Battle of Stalingrad (1942–1943) turn the tide of World War II on the Eastern Front?',
+        mechanisticExplanation: 'After months of brutal urban combat, the Soviet Red Army encircled and forced the surrender of Germany\'s Sixth Army in February 1943. It marked Germany\'s first catastrophic strategic defeat, permanently putting the Wehrmacht on the defensive toward Berlin.',
+        keyTerm: 'Battle of Stalingrad (1942–1943)',
+        difficulty: 'medium',
+        hint: 'The Red Army surrounded Germany\'s Sixth Army along the Volga River.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-ww2-7',
+        front: 'What was the strategic significance of D-Day (Operation Overlord) on June 6, 1944?',
+        back: 'Commanded by General Dwight D. Eisenhower, Allied forces landed across five Normandy beaches in northern France (Utah, Omaha, Gold, Juno, Sword). Opening this major Western Front forced Germany into a two-front collapse and led to the liberation of Paris in August 1944.',
+        retrievalPrompt: 'What was the strategic significance of D-Day (Operation Overlord) on June 6, 1944?',
+        mechanisticExplanation: 'Commanded by General Dwight D. Eisenhower, Allied forces landed across five Normandy beaches in northern France (Utah, Omaha, Gold, Juno, Sword). Opening this major Western Front forced Germany into a two-front collapse and led to the liberation of Paris in August 1944.',
+        keyTerm: 'D-Day / Operation Overlord (1944)',
+        difficulty: 'easy',
+        hint: 'Massive Allied amphibious invasion of Normandy, France.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-ww2-8',
+        front: 'What was the Holocaust ("Final Solution"), and how did Nazi Germany carry it out during WWII?',
+        back: 'It was Nazi Germany\'s systematic, state-sponsored genocide led by Hitler and the SS that murdered approximately six million European Jews—along with millions of Romani people, disabled individuals, Soviet POWs, and political prisoners—using mobile killing squads, ghettos, and extermination camps like Auschwitz-Birkenau.',
+        retrievalPrompt: 'What was the Holocaust ("Final Solution"), and how did Nazi Germany carry it out during WWII?',
+        mechanisticExplanation: 'It was Nazi Germany\'s systematic, state-sponsored genocide led by Hitler and the SS that murdered approximately six million European Jews—along with millions of Romani people, disabled individuals, Soviet POWs, and political prisoners—using mobile killing squads, ghettos, and extermination camps like Auschwitz-Birkenau.',
+        keyTerm: 'The Holocaust',
+        difficulty: 'medium',
+        hint: 'Coordinated at the 1942 Wannsee Conference and executed across extermination camps.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-ww2-9',
+        front: 'What did Executive Order 9066 (1942) authorize, and how did the Supreme Court rule in Korematsu v. United States (1944)?',
+        back: 'Signed by FDR, Executive Order 9066 authorized the forced relocation and internment of roughly 120,000 Japanese Americans (nearly two-thirds U.S. citizens) into inland camps without trial. In Korematsu v. U.S. (1944), the Supreme Court upheld the order as a wartime "military necessity," a ruling later widely condemned.',
+        retrievalPrompt: 'What did Executive Order 9066 (1942) authorize, and how did the Supreme Court rule in Korematsu v. United States (1944)?',
+        mechanisticExplanation: 'Signed by FDR, Executive Order 9066 authorized the forced relocation and internment of roughly 120,000 Japanese Americans (nearly two-thirds U.S. citizens) into inland camps without trial. In Korematsu v. U.S. (1944), the Supreme Court upheld the order as a wartime "military necessity," a ruling later widely condemned.',
+        keyTerm: 'Executive Order 9066 & Korematsu',
+        difficulty: 'hard',
+        hint: 'Concerned civil liberties of Japanese Americans on the U.S. West Coast during WWII.',
+        masteryLevel: 0
+      },
+      {
+        id: 'fc-ww2-10',
+        front: 'How did the Manhattan Project and the August 1945 bombings of Hiroshima and Nagasaki bring WWII to an end?',
+        back: 'Directed by J. Robert Oppenheimer, the top-secret Manhattan Project built the first atomic bombs. President Harry S. Truman authorized atomic bombings of Hiroshima (Aug 6) and Nagasaki (Aug 9, 1945)—just as the USSR declared war on Japan—prompting Emperor Hirohito to announce Japan\'s surrender on August 15, 1945.',
+        retrievalPrompt: 'How did the Manhattan Project and the August 1945 bombings of Hiroshima and Nagasaki bring WWII to an end?',
+        mechanisticExplanation: 'Directed by J. Robert Oppenheimer, the top-secret Manhattan Project built the first atomic bombs. President Harry S. Truman authorized atomic bombings of Hiroshima (Aug 6) and Nagasaki (Aug 9, 1945)—just as the USSR declared war on Japan—prompting Emperor Hirohito to announce Japan\'s surrender on August 15, 1945.',
+        keyTerm: 'Manhattan Project & V-J Day (1945)',
+        difficulty: 'medium',
+        hint: 'Ordered by President Harry S. Truman in August 1945 to end the Pacific War.',
+        masteryLevel: 0
+      }
+    ]
   }
 ];
 
@@ -862,10 +1134,31 @@ class StorageManager {
     return list;
   }
 
+  getDismissedDefaultSetIds() {
+    try {
+      const raw = JSON.parse(localStorage.getItem('scholarflow_dismissed_default_sets'));
+      return Array.isArray(raw) ? raw : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
   getFlashcardSets() {
     try {
       const sets = JSON.parse(localStorage.getItem(STORAGE_KEYS.FLASHCARD_SETS));
-      if (Array.isArray(sets) && sets.length > 0) return sets;
+      if (Array.isArray(sets) && sets.length > 0) {
+        // Auto-merge any newly added built-in default sets (e.g. Polyatomic Ions, WWII)
+        // unless the user explicitly deleted them
+        const dismissed = new Set(this.getDismissedDefaultSetIds());
+        const existingIds = new Set(sets.map(s => s.id));
+        const missingDefaults = DEFAULT_FLASHCARD_SETS.filter(d => !existingIds.has(d.id) && !dismissed.has(d.id));
+        if (missingDefaults.length > 0) {
+          const merged = [...missingDefaults, ...sets];
+          this.saveFlashcardSets(merged);
+          return merged;
+        }
+        return sets;
+      }
       return DEFAULT_FLASHCARD_SETS;
     } catch (e) {
       return DEFAULT_FLASHCARD_SETS;
@@ -922,6 +1215,11 @@ class StorageManager {
   deleteFlashcardSet(setId) {
     let sets = this.getFlashcardSets();
     sets = sets.filter(s => s.id !== setId);
+    if (DEFAULT_FLASHCARD_SETS.some(d => d.id === setId)) {
+      const dismissed = new Set(this.getDismissedDefaultSetIds());
+      dismissed.add(setId);
+      localStorage.setItem('scholarflow_dismissed_default_sets', JSON.stringify(Array.from(dismissed)));
+    }
     this.saveFlashcardSets(sets);
     return sets;
   }
