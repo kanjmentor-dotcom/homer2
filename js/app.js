@@ -2182,10 +2182,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (cardFrontText) cardFrontText.textContent = frontStr;
     if (cardBackText) cardBackText.textContent = backStr;
 
-    // Key Term & Difficulty badges
+    // Key Term & Difficulty badges (auto-hide keyTerm on front if it would spoil the back answer!)
     if (cardKeyTermBadge) {
-      if (currentCard.keyTerm) {
-        cardKeyTermBadge.textContent = currentCard.keyTerm;
+      const kt = (currentCard.keyTerm || '').trim();
+      const ktLower = kt.toLowerCase();
+      const frontLower = frontStr.toLowerCase();
+      const backLower = backStr.toLowerCase();
+      const wouldSpoilAnswer = kt && !frontLower.includes(ktLower) && backLower.slice(0, Math.max(ktLower.length + 25, 60)).includes(ktLower);
+      if (kt && !wouldSpoilAnswer) {
+        cardKeyTermBadge.textContent = kt;
         cardKeyTermBadge.classList.remove('hidden');
       } else {
         cardKeyTermBadge.classList.add('hidden');
